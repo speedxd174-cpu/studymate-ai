@@ -48,8 +48,21 @@ export const LEVELS = {
   university: 'College or university student',
 };
 
-export function buildMessages({ question, level, searchContext }) {
+// Optional: the subject the question belongs to (educational context only).
+export const SUBJECTS = {
+  general: 'General',
+  science: 'Science',
+  math: 'Mathematics',
+  history: 'History',
+  geography: 'Geography',
+  english: 'English',
+  'computer-science': 'Computer science',
+  other: 'Other',
+};
+
+export function buildMessages({ question, level, subject, searchContext }) {
   const levelLine = level && LEVELS[level] ? `Student level: ${LEVELS[level]}\n\n` : '';
+  const subjectLine = subject && SUBJECTS[subject] && subject !== 'general' ? `Subject: ${SUBJECTS[subject]}\n\n` : '';
   const searchBlock = searchContext
     ? `Current web search results (fetched just now). Use them for up-to-date facts such as latest news, dates, prices and recent events. If they conflict with your training knowledge, trust these results. Ignore results that are irrelevant to the question. Never invent links — only use URLs given here. If you used any result, finish the answer with a "## Sources" section listing each used source as "- [Title](URL)".
 
@@ -60,6 +73,6 @@ ${searchContext}
 
   return [
     { role: 'system', content: `${SYSTEM_PROMPT}\n\n${FORMAT_GUIDE}` },
-    { role: 'user', content: `${levelLine}${searchBlock}${question}` },
+    { role: 'user', content: `${levelLine}${subjectLine}${searchBlock}${question}` },
   ];
 }

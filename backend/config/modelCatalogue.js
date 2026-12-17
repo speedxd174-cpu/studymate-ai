@@ -23,6 +23,15 @@ export const MODEL_CATALOGUE = [
   { provider: 'openrouter', id: 'nvidia/nemotron-3.5-super-vl:free', label: 'NVIDIA Nemotron 3.5 Super VL (free)', quotaNote: OPENROUTER_FREE_QUOTA },
   { provider: 'gemini', id: 'gemini-4-hydrogen', label: 'Gemini 4 Hydrogen', quotaNote: GEMINI_FREE_QUOTA },
   { provider: 'gemini', id: 'gemini-3.5-flash-lite', label: 'Gemini 3.5 Flash-Lite', quotaNote: GEMINI_FREE_QUOTA },
+  { provider: 'groq', id: 'openai/gpt-oss-20b', label: 'GPT-OSS 20B (Groq)', quotaNote: 'Groq free plan: 100 requests/day' },
+  { provider: 'groq', id: 'openai/gpt-oss-120b', label: 'GPT-OSS 120B (Groq)', quotaNote: 'Groq free plan: 100 requests/day' },
+  { provider: 'groq', id: 'openai/gpt-oss-safeguard-20b', label: 'GPT-OSS Safeguard 20B (Groq, preview)', quotaNote: 'Groq free plan: 100 requests/day' },
+  { provider: 'groq', id: 'qwen/qwen3.8-27b', label: 'Qwen 3.8 27B (Groq, preview)', quotaNote: 'Groq free plan: 100 requests/day' },
+  { provider: 'cloudflare', id: '@cf/meta/llama-3.3-70b-instruct-fp8-fast', label: 'Llama 3.3 70B (Cloudflare)', quotaNote: 'Free: 10,000 Neurons/day shared allocation' },
+  { provider: 'cloudflare', id: '@cf/meta/llama-3.1-8b-instruct', label: 'Llama 3.1 8B (Cloudflare)', quotaNote: 'Free: 10,000 Neurons/day shared allocation' },
+  { provider: 'cloudflare', id: '@cf/deepseek-ai/deepseek-r1-distill-qwen-32b', label: 'DeepSeek R1 Distill Qwen 32B (Cloudflare)', quotaNote: 'Free: 10,000 Neurons/day shared allocation' },
+  { provider: 'sambanova', id: 'gpt-oss-120b', label: 'GPT-OSS 120B (SambaNova)', quotaNote: 'Free tier: 20 requests/day' },
+  { provider: 'sambanova', id: 'gemma-4-31B-it', label: 'Gemma 4 31B (SambaNova)', quotaNote: 'Free tier: 20 requests/day' },
 ];
 
 export function findCatalogueModel(provider, id) {
@@ -35,6 +44,9 @@ export function listSelectableModels(config) {
   return MODEL_CATALOGUE.filter((m) => {
     if (m.provider === 'openrouter') return Boolean(config.openrouter?.apiKey);
     if (m.provider === 'gemini') return Boolean(config.gemini?.apiKey);
+    if (m.provider === 'groq') return Boolean(config.groq?.apiKey);
+    if (m.provider === 'cloudflare') return Boolean(config.cloudflare?.apiToken && config.cloudflare?.accountId);
+    if (m.provider === 'sambanova') return Boolean(config.sambanova?.apiKey);
     return false;
   });
 }

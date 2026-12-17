@@ -6,6 +6,7 @@ import { createApiRoutes } from './routes/apiRoutes.js';
 import { createOpenRouterService } from './services/openrouterService.js';
 import { createHistoryService } from './services/historyService.js';
 import { createSearchService } from './services/searchService.js';
+import { createAuthService } from './services/authService.js';
 import { createCors, securityHeaders } from './middleware/security.js';
 import { createErrorHandler, notFoundHandler } from './middleware/errorHandler.js';
 
@@ -38,8 +39,28 @@ export function setupApp(app, config, overrides = {}) {
       timeoutMs: config.openrouter.timeoutMs,
       maxTokens: config.openrouter.maxTokens,
     }));
+  // Extra verified-free providers (OpenAI-compatible shapes). Each is only
+  // selectable when its key is configured; see docs/MODEL_CATALOGUE.md.
+  const groq = overrides.groq ?? createOpenRouterService({
+    ...config.groq,
+    timeoutMs: config.openrouter.timeoutMs,
+    maxTokens: config.openrouter.maxTokens,
+  });
+  const cloudflare = overrides.cloudflare ?? createOpenRouterService({
+    apiKey: config.cloudflare.apiToken,
+    model: config.cloudflare.model,
+    baseUrl: `https://api.cloudflare.com/client/v4/accounts/${config.cloudflare.accountId}/ai/v1`,
+    timeoutMs: config.openrouter.timeoutMs,
+    maxTokens: config.openrouter.maxTokens,
+  });
+  const sambanova = overrides.sambanova ?? createOpenRouterService({
+    ...config.sambanova,
+    timeoutMs: config.openrouter.timeoutMs,
+    maxTokens: config.openrouter.maxTokens,
+  });
   const history = createHistoryService(config.supabase);
   const search = overrides.search ?? createSearchService(config.search);
+  const auth = overrides.auth ?? createAuthService(config.supabase);
 
   // Builds (and caches) the AI service for an explicit student model choice.
   // Returns null when that provider has no key configured on this server.
@@ -63,6 +84,24 @@ export function setupApp(app, config, overrides = {}) {
           timeoutMs: config.openrouter.timeoutMs,
           maxTokens: config.openrouter.maxTokens,
         });
+    } else if (provider === 'groq' && config.groq.apiKey) {
+      service = model === config.groq.model
+        ? groq
+        : createOpenRouterService({ ...config.groq, model, timeoutMs: config.openrouter.timeoutMs, maxTokens: config.openrouter.maxTokens });
+    } else if (provider === 'cloudflare' && config.cloudflare.apiToken && config.cloudflare.accountId) {
+      service = model === config.cloudflare.model
+        ? cloudflare
+        : createOpenRouterService({
+          apiKey: config.cloudflare.apiToken,
+          model,
+          baseUrl: `https://api.cloudflare.com/client/v4/accounts/${config.cloudflare.accountId}/ai/v1`,
+          timeoutMs: config.openrouter.timeoutMs,
+          maxTokens: config.openrouter.maxTokens,
+        });
+    } else if (provider === 'sambanova' && config.sambanova.apiKey) {
+      service = model === config.sambanova.model
+        ? sambanova
+        : createOpenRouterService({ ...config.sambanova, model, timeoutMs: config.openrouter.timeoutMs, maxTokens: config.openrouter.maxTokens });
     }
     if (service) modelServiceCache.set(cacheKey, service);
     return service;
@@ -92,7 +131,7 @@ export function setupApp(app, config, overrides = {}) {
     res.json({ ok: true, message: 'StudyMate AI backend is running. Try GET /api/health.' });
   });
 
-  app.use('/api', createApiRoutes({ config, ai, history, search, gemini, pollinations, resolveModel }));
+  app.use('/api', createApiRoutes({ config, ai, history, search, gemini, groq, cloudflare, sambanova, pollinations, resolveModel, auth }));
 
   app.use(notFoundHandler);
   app.use(createErrorHandler(config));

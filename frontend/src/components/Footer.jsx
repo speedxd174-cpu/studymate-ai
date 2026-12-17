@@ -7,6 +7,7 @@ const LINKS = [
   { target: 'examples', label: 'Example questions' },
   { target: 'about', label: 'About' },
   { target: 'history', label: 'History' },
+  { target: 'privacy', label: 'Privacy' },
 ];
 
 export default function Footer({ onNavigate }) {
@@ -29,7 +30,7 @@ export default function Footer({ onNavigate }) {
           <ul className="footer__links">
             {LINKS.map((link) => (
               <li key={link.target}>
-                <a href={link.target === 'history' ? '#/history' : '#/'} onClick={go(link.target)}>
+                <a href={link.target === 'history' ? '#/history' : link.target === 'privacy' ? '#/privacy' : '#/'} onClick={go(link.target)}>
                   {link.label}
                 </a>
               </li>

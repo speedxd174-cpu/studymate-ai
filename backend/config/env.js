@@ -88,6 +88,30 @@ export function loadConfig(env = process.env) {
       baseUrl: readText(env.GEMINI_BASE_URL, 'https://generativelanguage.googleapis.com/v1beta/openai').replace(/\/+$/, ''),
     },
 
+    // Additional verified-free providers (OpenAI-compatible). Each appears in
+    // the student model picker only when its key is configured here.
+    // Groq: free developer tier (GPT-OSS/Qwen models), key at console.groq.com/keys
+    groq: {
+      apiKey: readText(env.GROQ_API_KEY),
+      model: readText(env.GROQ_MODEL, 'openai/gpt-oss-20b'),
+      baseUrl: readText(env.GROQ_BASE_URL, 'https://api.groq.com/openai/v1').replace(/\/+$/, ''),
+    },
+
+    // Cloudflare Workers AI: 10,000 Neurons/day free allocation. Needs both
+    // an account ID and an API token with Workers AI permission.
+    cloudflare: {
+      apiToken: readText(env.CLOUDFLARE_API_TOKEN),
+      accountId: readText(env.CLOUDFLARE_ACCOUNT_ID),
+      model: readText(env.CLOUDFLARE_MODEL, '@cf/meta/llama-3.3-70b-instruct-fp8-fast'),
+    },
+
+    // SambaNova: free tier while no payment method is linked (20 req/day/model).
+    sambanova: {
+      apiKey: readText(env.SAMBANOVA_API_KEY),
+      model: readText(env.SAMBANOVA_MODEL, 'gpt-oss-120b'),
+      baseUrl: readText(env.SAMBANOVA_BASE_URL, 'https://api.sambanova.ai/v1').replace(/\/+$/, ''),
+    },
+
     // Last-resort AI (Pollinations anonymous tier): free, no API key or
     // signup needed, but its anonymous model alias is currently broken
     // upstream (verified Dec 2026), so it stays OFF until POLLINATIONS_ENABLED=true

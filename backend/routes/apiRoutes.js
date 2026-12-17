@@ -15,17 +15,19 @@ import { createHistoryController } from '../controllers/historyController.js';
 import { createQuestionValidator } from '../middleware/validateQuestion.js';
 import { createAskLimiter, createGeneralLimiter } from '../middleware/rateLimiter.js';
 import { readClientId, requireClientId } from '../middleware/clientId.js';
+import { createOptionalAuth } from '../middleware/optionalAuth.js';
 
-export function createApiRoutes({ config, ai, history, search, gemini, pollinations, resolveModel }) {
+export function createApiRoutes({ config, ai, history, search, gemini, groq, cloudflare, sambanova, pollinations, resolveModel, auth }) {
   const router = Router();
 
-  const ask = createAskController({ ai, history, search, gemini, pollinations, resolveModel });
-  const health = createHealthController({ config, ai, history, gemini, pollinations });
+  const ask = createAskController({ ai, history, search, gemini, groq, pollinations, resolveModel });
+  const health = createHealthController({ config, ai, history, gemini, groq, cloudflare, sambanova, pollinations });
   const models = createModelsController({ config });
   const historyController = createHistoryController({ history });
 
   router.use(createGeneralLimiter());
   router.use(readClientId);
+  router.use(createOptionalAuth(auth));
 
   router.get('/health', health);
   router.get('/models', models);

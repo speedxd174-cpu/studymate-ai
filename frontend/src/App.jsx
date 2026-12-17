@@ -10,13 +10,25 @@ import StatusBanner from './components/StatusBanner.jsx';
 import Toasts, { useToasts } from './components/Toast.jsx';
 import HomePage from './pages/HomePage.jsx';
 import HistoryPage from './pages/HistoryPage.jsx';
+import AuthPage from './pages/AuthPage.jsx';
+import PrivacyPage from './pages/PrivacyPage.jsx';
 import { askQuestion, getHealth, getModels } from './services/api.js';
+import { supabase } from './services/supabase.js';
 
 const DEFAULT_MAX_LENGTH = 1000;
 const MIN_LENGTH = 3;
 
-// The History page lives at "#/history"; everything else is the home page.
-const readView = () => (window.location.hash.startsWith('#/history') ? 'history' : 'home');
+// Pages: "#/history", "#/auth" and "#/privacy" are separate views;
+// everything else is the home page.
+const readView = () => {
+  const hash = window.location.hash;
+  if (hash.startsWith('#/history')) return 'history';
+  if (hash.startsWith('#/auth')) return 'auth';
+  if (hash.startsWith('#/privacy')) return 'privacy';
+  return 'home';
+};
+
+const ROUTE_HASHES = { history: '#/history', auth: '#/auth', privacy: '#/privacy' };
 
 const scrollBehavior = () =>
   window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';
@@ -28,6 +40,8 @@ export default function App() {
   const [level, setLevel] = useState('any');
   const [models, setModels] = useState([]);
   const [selection, setSelection] = useState('auto'); // "auto" or "provider:model"
+  const [subject, setSubject] = useState('general');
+  const [user, setUser] = useState(null); // logged-in student (Supabase Auth)
   const [fieldError, setFieldError] = useState('');
   const [ask, setAsk] = useState({ status: 'idle' }); // idle | loading | success | error
 
@@ -93,14 +107,34 @@ export default function App() {
   }, [view, runPendingScroll]);
 
   function navigate(target) {
-    const wantedView = target === 'history' ? 'history' : 'home';
-    pendingScroll.current = target === 'history' ? 'top' : target;
+    const wantedView = ROUTE_HASHES[target] ? target : 'home';
+    pendingScroll.current = wantedView === 'home' ? target : 'top';
 
     if (wantedView !== view) {
-      window.location.hash = wantedView === 'history' ? '#/history' : '#/';
+      window.location.hash = ROUTE_HASHES[wantedView] || '#/';
     } else {
       runPendingScroll();
     }
+  }
+
+  // ---- Student login session (optional; guests keep working) ---------------
+  useEffect(() => {
+    if (!supabase) return undefined;
+    let cancelled = false;
+    supabase.auth.getSession().then(({ data }) => {
+      if (!cancelled) setUser(data?.session?.user ?? null);
+    }).catch(() => {});
+    const { data: listener } = supabase.auth.onAuthStateChange((_event, session) => {
+      setUser(session?.user ?? null);
+    });
+    return () => { cancelled = true; listener?.subscription?.unsubscribe(); };
+  }, []);
+
+  async function handleLogout() {
+    try { await supabase?.auth.signOut(); } catch { /* already signed out */ }
+    setUser(null);
+    notify('success', 'Logged out');
+    navigate('top');
   }
 
   // ---- Asking a question ---------------------------------------------------
@@ -136,12 +170,14 @@ export default function App() {
         trimmed,
         level === 'any' ? undefined : level,
         selected ? { provider: selected.provider, model: selected.id } : undefined,
+        subject,
       );
       if (requestNumber !== latestRequest.current) return;
       setAsk({
         status: 'success',
         question: trimmed,
         answer: data.answer,
+        provider: data.provider,
         model: data.model,
         saved: data.saved,
         truncated: data.truncated,
@@ -199,6 +235,8 @@ export default function App() {
     models,
     selection,
     onSelectionChange: setSelection,
+    subject,
+    onSubjectChange: setSubject,
     maxLength: backend.maxQuestionLength,
     error: fieldError,
     inputRef,
@@ -219,12 +257,16 @@ export default function App() {
       <a className="skip-link" href="#main" onClick={(event) => { event.preventDefault(); document.getElementById('main')?.focus(); }}>
         Skip to main content
       </a>
-      <Navbar view={view} onNavigate={navigate} />
+      <Navbar view={view} onNavigate={navigate} user={user} onLogout={handleLogout} />
       <StatusBanner backend={backend} onRetry={checkBackend} />
 
       <main id="main" tabIndex={-1}>
         {view === 'history' ? (
           <HistoryPage notify={notify} onAskAgain={handleAskAgain} onGoAsk={() => navigate('ask')} />
+        ) : view === 'auth' ? (
+          <AuthPage notify={notify} onSuccess={() => navigate('top')} />
+        ) : view === 'privacy' ? (
+          <PrivacyPage />
         ) : (
           <HomePage
             formProps={formProps}

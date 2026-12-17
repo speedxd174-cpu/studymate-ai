@@ -11,7 +11,21 @@ const LEVELS = [
 const PROVIDER_LABELS = {
   openrouter: 'OpenRouter',
   gemini: 'Google Gemini',
+  groq: 'Groq',
+  cloudflare: 'Cloudflare',
+  sambanova: 'SambaNova',
 };
+
+const SUBJECTS = [
+  { value: 'general', label: 'General' },
+  { value: 'science', label: 'Science' },
+  { value: 'math', label: 'Mathematics' },
+  { value: 'history', label: 'History' },
+  { value: 'geography', label: 'Geography' },
+  { value: 'english', label: 'English' },
+  { value: 'computer-science', label: 'Computer science' },
+  { value: 'other', label: 'Other' },
+];
 
 export default function QuestionForm({
   question,
@@ -23,6 +37,8 @@ export default function QuestionForm({
   models = [],
   selection = 'auto',
   onSelectionChange,
+  subject = 'general',
+  onSubjectChange,
   loading,
   maxLength,
   error,
@@ -109,6 +125,20 @@ export default function QuestionForm({
             ))}
           </div>
         </fieldset>
+
+        <label className="model-select">
+          <span>Subject</span>
+          <select
+            value={subject}
+            onChange={(event) => onSubjectChange?.(event.target.value)}
+            disabled={loading}
+            aria-label="Subject"
+          >
+            {SUBJECTS.map((s) => (
+              <option key={s.value} value={s.value}>{s.label}</option>
+            ))}
+          </select>
+        </label>
 
         <label className="model-select">
           <span>AI model</span>

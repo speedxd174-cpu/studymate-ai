@@ -1,8 +1,10 @@
-// Every request from the website to our backend goes through this file.
-// The website never talks to OpenRouter or Supabase directly, and it holds no
-// secret keys.
+// Every data request from the website to our backend goes through this file.
+// The website never talks to AI providers directly, and it holds no secret
+// keys. The only direct Supabase use is student login (email + password) in
+// services/supabase.js, with the public publishable key.
 
 import { getClientId } from './clientId.js';
+import { getAccessToken } from './supabase.js';
 
 // Where the backend lives.
 // - On your computer: http://localhost:3001 (automatic).
@@ -31,11 +33,13 @@ async function request(path, { method = 'GET', body, timeoutMs = 15000 } = {}) {
 
   let response;
   try {
+    const token = await getAccessToken();
     response = await fetch(`${API_BASE_URL}${path}`, {
       method,
       headers: {
         ...(body ? { 'Content-Type': 'application/json' } : {}),
         'X-Client-Id': getClientId(),
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
       },
       body: body ? JSON.stringify(body) : undefined,
       signal: controller.signal,
@@ -72,8 +76,9 @@ async function request(path, { method = 'GET', body, timeoutMs = 15000 } = {}) {
 // Ask the AI a question. Free AI models can be slow, so we wait longer here.
 // selection ({ provider, model }) is sent only when the student picked a
 // specific model; without it the backend uses its default chain.
-export function askQuestion(question, level, selection) {
+export function askQuestion(question, level, selection, subject) {
   const body = { question, level };
+  if (subject && subject !== 'general') body.subject = subject;
   if (selection?.provider && selection?.model) {
     body.provider = selection.provider;
     body.model = selection.model;

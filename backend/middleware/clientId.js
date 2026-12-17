@@ -14,12 +14,15 @@ export function readClientId(req, res, next) {
   next();
 }
 
-// For history routes: the ID is required.
+// For history routes: an owner ID is required — either a verified account
+// ID (set by optionalAuth middleware) or the anonymous browser ID.
 export function requireClientId(req, res, next) {
-  if (!req.clientId) {
+  const id = req.effectiveClientId || req.clientId;
+  if (!id) {
     throw new AppError(400, 'MISSING_CLIENT_ID', 'This request is missing its browser ID.', {
-      hint: 'History requests must include an "X-Client-Id" header containing a UUID.',
+      hint: 'History requests must include an "X-Client-Id" header containing a UUID, or a valid login token.',
     });
   }
+  req.effectiveClientId = id;
   next();
 }

@@ -52,12 +52,13 @@ async function askWithModel(model, extra = {}) {
 }
 
 // Starts the backend with stand-in AI providers (for fallback tests).
-async function startBackendWithProviders(providers) {
+async function startBackendWithProviders(providers, envOverrides = {}) {
   const config = loadConfig({
     NODE_ENV: 'test',
     OPENROUTER_API_KEY: MOCK_KEY,
     OPENROUTER_MODEL: 'mock/ok',
     OPENROUTER_BASE_URL: mock.baseUrl,
+    ...envOverrides,
   });
   const app = setupApp(express(), config, providers);
   const server = await new Promise((resolve) => {
@@ -683,5 +684,92 @@ describe('Model selection', () => {
     assert.equal(response.status, 200);
     assert.equal(data.answer, '# Chosen answer');
     assert.equal(data.model, 'z-ai/glm-5.3:free');
+  });
+});
+
+describe('Subject selection', () => {
+  test('a valid subject reaches the AI prompt as educational context', async () => {
+    const baseUrl = await startBackend();
+    const before = mock.requests.length;
+    const response = await ask(baseUrl, { question: 'Why is the sky blue?', subject: 'science' });
+    assert.equal(response.status, 200);
+    const sent = mock.requests.slice(before);
+    assert.ok(sent.at(-1).body.messages[1].content.includes('Subject: Science'));
+  });
+
+  test('an unknown subject is a clear 400', async () => {
+    const baseUrl = await startBackend();
+    const response = await ask(baseUrl, { question: 'Why is the sky blue?', subject: 'astrology' });
+    const data = await response.json();
+    assert.equal(response.status, 400);
+    assert.equal(data.error.code, 'INVALID_SUBJECT');
+  });
+});
+
+describe('Extra providers in the model list', () => {
+  test('Groq, Cloudflare and SambaNova models appear when their keys are set', async () => {
+    const baseUrl = await startBackend({
+      GROQ_API_KEY: 'test-groq-key',
+      CLOUDFLARE_API_TOKEN: 'test-cf-token',
+      CLOUDFLARE_ACCOUNT_ID: 'account-123',
+      SAMBANOVA_API_KEY: 'test-samba-key',
+    });
+    const response = await fetch(`${baseUrl}/api/models`);
+    const data = await response.json();
+    const ids = data.models.map((m) => `${m.provider}:${m.id}`);
+    assert.ok(ids.includes('groq:openai/gpt-oss-20b'));
+    assert.ok(ids.includes('cloudflare:@cf/meta/llama-3.3-70b-instruct-fp8-fast'));
+    assert.ok(ids.includes('sambanova:gpt-oss-120b'));
+  });
+});
+
+describe('Logged-in history ownership', () => {
+  const USER_A = '11111111-1111-4111-8111-111111111111';
+  const USER_B = '22222222-2222-4222-8222-222222222222';
+  const fakeAuth = {
+    isConfigured: () => true,
+    verifyToken: async (token) => (token === 'user-a-token' ? USER_A : token === 'user-b-token' ? USER_B : null),
+  };
+
+  async function startWithDatabaseAndAuth() {
+    database.rows.length = 0;
+    return startBackendWithProviders(
+      { auth: fakeAuth },
+      { SUPABASE_URL: database.url, SUPABASE_SECRET_KEY: MOCK_SECRET_KEY },
+    );
+  }
+
+  test('a logged-in student\'s history is stored under their account, not the browser ID', async () => {
+    const baseUrl = await startWithDatabaseAndAuth();
+
+    const asked = await fetch(`${baseUrl}/api/ask`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: 'Bearer user-a-token' },
+      body: JSON.stringify({ question: 'Account history question' }),
+    });
+    const askedData = await asked.json();
+    assert.equal(asked.status, 200);
+    assert.equal(askedData.saved, true);
+
+    const mine = await (await fetch(`${baseUrl}/api/history`, { headers: { Authorization: 'Bearer user-a-token' } })).json();
+    assert.equal(mine.items.length, 1);
+    assert.equal(mine.items[0].question, 'Account history question');
+
+    const other = await (await fetch(`${baseUrl}/api/history`, { headers: { Authorization: 'Bearer user-b-token' } })).json();
+    assert.deepEqual(other.items, []);
+  });
+
+  test('an invalid token falls back to anonymous browser history', async () => {
+    const baseUrl = await startWithDatabaseAndAuth();
+
+    const asked = await fetch(`${baseUrl}/api/ask`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: 'Bearer not-a-real-token', 'X-Client-Id': CLIENT_ID },
+      body: JSON.stringify({ question: 'Guest history question' }),
+    });
+    assert.equal(asked.status, 200);
+
+    const guestHistory = await (await fetch(`${baseUrl}/api/history`, { headers: { 'X-Client-Id': CLIENT_ID } })).json();
+    assert.equal(guestHistory.items.length, 1);
   });
 });

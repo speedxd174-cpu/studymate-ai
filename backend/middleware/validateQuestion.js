@@ -1,7 +1,7 @@
 // Checks the question before we spend an AI request on it.
 
 import { AppError } from '../utils/AppError.js';
-import { LEVELS } from '../config/systemPrompt.js';
+import { LEVELS, SUBJECTS } from '../config/systemPrompt.js';
 
 const MIN_LENGTH = 3;
 
@@ -51,10 +51,18 @@ export function createQuestionValidator({ maxQuestionLength }) {
       level = body.level;
     }
 
+    let subject;
+    if (body.subject !== undefined && body.subject !== null && body.subject !== '') {
+      if (typeof body.subject !== 'string' || !Object.hasOwn(SUBJECTS, body.subject)) {
+        throw new AppError(400, 'INVALID_SUBJECT', `Subject must be one of: ${Object.keys(SUBJECTS).join(', ')}.`);
+      }
+      subject = body.subject;
+    }
+
     const provider = readSelectionField(body.provider);
     const model = readSelectionField(body.model);
 
-    req.validated = { question, level, provider, model };
+    req.validated = { question, level, subject, provider, model };
     next();
   };
 }

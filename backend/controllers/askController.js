@@ -20,9 +20,9 @@ const FALLBACK_CODES = new Set([
   'AI_ERROR',
 ]);
 
-export function createAskController({ ai, history, search, gemini, pollinations, resolveModel }) {
+export function createAskController({ ai, history, search, gemini, groq, pollinations, resolveModel }) {
   return async function ask(req, res) {
-    const { question, level, provider, model } = req.validated;
+    const { question, level, subject, provider, model } = req.validated;
 
     // Fresh web results first, so current questions (latest news, dates,
     // recent events) are answered from today's information, not memory.
@@ -37,6 +37,7 @@ export function createAskController({ ai, history, search, gemini, pollinations,
     }
 
     let result;
+    let usedProvider = 'openrouter';
     if (provider || model) {
       // Explicit student choice: use exactly that model. Never silently
       // switch to a different provider when it fails — show the error so
@@ -51,24 +52,35 @@ export function createAskController({ ai, history, search, gemini, pollinations,
       if (!service) {
         throw new AppError(503, 'PROVIDER_NOT_CONFIGURED', 'That AI provider is not connected yet. Please choose another model.');
       }
-      result = await service.explain({ question, level, searchContext });
+      result = await service.explain({ question, level, subject, searchContext });
+      usedProvider = provider;
     } else {
       // Auto mode: default provider, with the documented backup chain.
       try {
-        result = await ai.explain({ question, level, searchContext });
+        result = await ai.explain({ question, level, subject, searchContext });
       } catch (firstError) {
         if (!FALLBACK_CODES.has(firstError.code)) throw firstError;
         let error = firstError;
         if (gemini?.isConfigured()) {
           try {
-            result = await gemini.explain({ question, level, searchContext });
+            result = await gemini.explain({ question, level, subject, searchContext });
+            usedProvider = 'gemini';
           } catch (geminiError) {
             error = geminiError;
           }
         }
+        if (!result && groq?.isConfigured() && FALLBACK_CODES.has(error.code)) {
+          try {
+            result = await groq.explain({ question, level, subject, searchContext });
+            usedProvider = 'groq';
+          } catch (groqError) {
+            error = groqError;
+          }
+        }
         if (!result && pollinations?.isConfigured() && FALLBACK_CODES.has(error.code)) {
           try {
-            result = await pollinations.explain({ question, level, searchContext });
+            result = await pollinations.explain({ question, level, subject, searchContext });
+            usedProvider = 'pollinations';
           } catch {
             // Last-resort failed too: surface the original, more meaningful error.
           }
@@ -78,11 +90,14 @@ export function createAskController({ ai, history, search, gemini, pollinations,
     }
 
     // Saving is a bonus. If it fails, the student still gets their answer.
+    // Logged-in students' history is owned by their account ID; guests keep
+    // using their anonymous browser ID.
+    const ownerId = req.effectiveClientId || req.clientId;
     let saved = null;
-    if (history.isConfigured() && req.clientId) {
+    if (history.isConfigured() && ownerId) {
       try {
         saved = await history.save({
-          clientId: req.clientId,
+          clientId: ownerId,
           question,
           answer: result.answer,
           model: result.model,
@@ -97,6 +112,7 @@ export function createAskController({ ai, history, search, gemini, pollinations,
       id: saved?.id ?? null,
       question,
       answer: result.answer,
+      provider: usedProvider,
       model: result.model,
       truncated: result.truncated,
       saved: Boolean(saved),

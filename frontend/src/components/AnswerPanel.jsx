@@ -7,6 +7,15 @@ import AnswerBody from './AnswerBody.jsx';
 import { copyText } from '../services/clipboard.js';
 import { toPlainText } from '../services/formatAnswer.js';
 
+const PROVIDER_LABELS = {
+  openrouter: 'OpenRouter',
+  gemini: 'Google Gemini',
+  groq: 'Groq',
+  cloudflare: 'Cloudflare',
+  sambanova: 'SambaNova',
+  pollinations: 'Pollinations',
+};
+
 export default function AnswerPanel({ ask, onRetry, onNewQuestion, notify, panelRef }) {
   if (ask.status === 'idle') return <div ref={panelRef} />;
 
@@ -124,6 +133,7 @@ function AnswerCard({ ask, onNewQuestion, notify }) {
       <footer className="answer-card__footer">
         <p className="answer-card__meta">
           Answered by <span className="answer-card__model">{ask.model}</span>
+          {ask.provider && <> via <span className="answer-card__model">{PROVIDER_LABELS[ask.provider] || ask.provider}</span></>}
           {ask.saved && ' and saved to your history'}. AI can make mistakes, so check important facts with your
           textbook or teacher.
         </p>
