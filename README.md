@@ -23,6 +23,13 @@ React frontend -- POST /api/ask --> Express backend --> OpenRouter --> AI model
 - The **backend** checks the question, adds the teacher instructions, calls the AI through OpenRouter and returns the answer. All secret keys live here, in `backend/.env`.
 - The **database** stores each browser's question history. Only the backend can reach it.
 
+## Live deployment
+
+- **Website:** https://studymate-ai-iota-seven.vercel.app
+- **GitHub:** https://github.com/speedxd174-cpu/studymate-ai — every push to `main` deploys automatically.
+- One Vercel project serves both parts: `frontend/` builds to static files, `api/index.js` runs the Express backend as a serverless function, and `vercel.json` rewrites `/api/*` to it — same address, so no `VITE_API_URL` or CORS setup is needed in production.
+- Secrets are Vercel environment variables (never in Git): `OPENROUTER_API_KEY` is required for AI answers; `SUPABASE_URL` + `SUPABASE_SECRET_KEY` turn on saved history. Until the OpenRouter key is set, the site loads normally and shows a "not connected" banner instead of fake answers.
+
 ## Project structure
 
 ```
@@ -175,5 +182,5 @@ npm run check:ai  # checks your REAL OpenRouter connection (uses 1 request)
 | 5 Supabase | Code done. Needs your Supabase project, then real database tests |
 | 6 Integration | Pending phases 4 and 5 |
 | 7 Security and testing | Automated tests pass. Real-service tests pending |
-| 8 Deployment | Not started |
+| 8 Deployment | Done — live at https://studymate-ai-iota-seven.vercel.app (add `OPENROUTER_API_KEY` in Vercel to enable AI answers) |
 | 9 Presentation | Not started |
