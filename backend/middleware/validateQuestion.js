@@ -1,0 +1,43 @@
+// Checks the question before we spend an AI request on it.
+
+import { AppError } from '../utils/AppError.js';
+import { LEVELS } from '../config/systemPrompt.js';
+
+const MIN_LENGTH = 3;
+
+export function createQuestionValidator({ maxQuestionLength }) {
+  return function validateQuestion(req, res, next) {
+    const body = req.body ?? {};
+
+    if (body.question === undefined || body.question === null) {
+      throw new AppError(400, 'EMPTY_QUESTION', 'Type a question first.');
+    }
+    if (typeof body.question !== 'string') {
+      throw new AppError(400, 'INVALID_QUESTION', 'The question must be text.');
+    }
+
+    // Remove invisible control characters, then spaces at both ends.
+    const question = body.question.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, '').trim();
+
+    if (question.length === 0) {
+      throw new AppError(400, 'EMPTY_QUESTION', 'Type a question first.');
+    }
+    if (question.length < MIN_LENGTH) {
+      throw new AppError(400, 'QUESTION_TOO_SHORT', 'Add a little more detail so StudyMate can help.');
+    }
+    if (question.length > maxQuestionLength) {
+      throw new AppError(400, 'QUESTION_TOO_LONG', `Questions can be up to ${maxQuestionLength} characters. Yours has ${question.length}.`);
+    }
+
+    let level;
+    if (body.level !== undefined && body.level !== null && body.level !== '') {
+      if (typeof body.level !== 'string' || !Object.hasOwn(LEVELS, body.level)) {
+        throw new AppError(400, 'INVALID_LEVEL', `Level must be one of: ${Object.keys(LEVELS).join(', ')}.`);
+      }
+      level = body.level;
+    }
+
+    req.validated = { question, level };
+    next();
+  };
+}

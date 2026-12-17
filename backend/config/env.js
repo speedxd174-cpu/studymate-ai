@@ -1,0 +1,85 @@
+// Reads every setting from environment variables and gives each one a safe
+// default. On your computer the values come from backend/.env; on Vercel they
+// come from the project's "Environment Variables" page.
+//
+// Nothing secret is ever written in the code itself.
+
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import dotenv from 'dotenv';
+
+const backendFolder = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+
+// Addresses the website uses while you develop on your own computer.
+const LOCAL_FRONTEND_ORIGINS = [
+  'http://localhost:5173',
+  'http://127.0.0.1:5173',
+  'http://localhost:4173',
+];
+
+function readText(value, fallback = '') {
+  const text = String(value ?? '').trim();
+  return text || fallback;
+}
+
+function readNumber(value, fallback, { min = 1, max = Number.MAX_SAFE_INTEGER } = {}) {
+  const number = Number.parseInt(value, 10);
+  if (!Number.isFinite(number)) return fallback;
+  return Math.min(Math.max(number, min), max);
+}
+
+function readOrigins(value) {
+  const origins = readText(value)
+    .split(',')
+    .map((origin) => origin.trim().replace(/\/+$/, ''))
+    .filter(Boolean);
+  return origins.length > 0 ? origins : LOCAL_FRONTEND_ORIGINS;
+}
+
+// On Vercel the website and its API share one address, so that address is
+// always allowed: the production domain and each deployment's own URL.
+// (VERCEL_PROJECT_PRODUCTION_URL is a bare host, e.g. "studymate-ai.vercel.app".)
+function vercelOrigins(env) {
+  const origins = [];
+  for (const host of [env.VERCEL_PROJECT_PRODUCTION_URL, env.VERCEL_URL]) {
+    const text = readText(host).replace(/^https?:\/\//, '').replace(/\/+$/, '');
+    if (text) origins.push(`https://${text}`);
+  }
+  return origins;
+}
+
+export function loadConfig(env = process.env) {
+  // Load backend/.env, except when a test passes in its own settings.
+  if (env === process.env && process.env.NODE_ENV !== 'test') {
+    dotenv.config({ path: path.join(backendFolder, '.env'), quiet: true });
+  }
+
+  return {
+    port: readNumber(env.PORT, 3001, { max: 65535 }),
+    isProduction: env.NODE_ENV === 'production',
+    isTest: env.NODE_ENV === 'test',
+
+    // Vercel sits in front of the app as a proxy. Trusting it lets the rate
+    // limiter see each visitor's real IP address.
+    trustProxy: Boolean(env.VERCEL) || env.TRUST_PROXY === '1',
+
+    // Websites that are allowed to call this API from a browser (CORS).
+    allowedOrigins: [...new Set([...readOrigins(env.FRONTEND_URL), ...vercelOrigins(env)])],
+
+    maxQuestionLength: readNumber(env.MAX_QUESTION_LENGTH, 1000, { min: 50, max: 4000 }),
+    askRateLimitPerMinute: readNumber(env.ASK_RATE_LIMIT_PER_MINUTE, 10, { max: 1000 }),
+
+    openrouter: {
+      apiKey: readText(env.OPENROUTER_API_KEY),
+      model: readText(env.OPENROUTER_MODEL, 'openrouter/free'),
+      baseUrl: readText(env.OPENROUTER_BASE_URL, 'https://openrouter.ai/api/v1').replace(/\/+$/, ''),
+      timeoutMs: readNumber(env.OPENROUTER_TIMEOUT_MS, 45000, { min: 100, max: 120000 }),
+      maxTokens: readNumber(env.OPENROUTER_MAX_TOKENS, 1500, { min: 100, max: 8000 }),
+    },
+
+    supabase: {
+      url: readText(env.SUPABASE_URL),
+      secretKey: readText(env.SUPABASE_SECRET_KEY),
+    },
+  };
+}

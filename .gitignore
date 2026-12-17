@@ -1,0 +1,16 @@
+# Secrets: never upload these to GitHub
+.env
+.env.local
+.env.production
+.env.*.local
+
+# Installed packages (re-created by "npm install")
+node_modules/
+
+# Build output (re-created by "npm run build")
+dist/
+
+# Deployment and editor files
+.vercel
+.DS_Store
+*.log

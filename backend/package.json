@@ -1,0 +1,24 @@
+{
+  "name": "studymate-backend",
+  "version": "1.0.0",
+  "description": "StudyMate AI backend: receives questions, asks an AI model through OpenRouter, saves history in Supabase.",
+  "private": true,
+  "type": "module",
+  "main": "server.js",
+  "scripts": {
+    "dev": "node --watch server.js",
+    "start": "node server.js",
+    "test": "node --test --test-reporter=spec tests/api.test.js",
+    "check:ai": "node scripts/check-openrouter.js"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "^2.120.1",
+    "cors": "^2.8.6",
+    "dotenv": "^18.0.10",
+    "express": "^5.3.0",
+    "express-rate-limit": "^8.7.6"
+  }
+}
