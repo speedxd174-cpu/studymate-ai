@@ -12,6 +12,7 @@ import { setupApp } from '../setupApp.js';
 import { SYSTEM_PROMPT } from '../config/systemPrompt.js';
 import { MOCK_ANSWER, MOCK_KEY, startMockOpenRouter } from './helpers/mockOpenRouter.js';
 import { MOCK_SECRET_KEY, startMockSupabase } from './helpers/mockSupabase.js';
+import { AppError } from '../utils/AppError.js';
 
 const CLIENT_ID = '3f2b8c1e-5d4a-4f6b-9a7c-1e2d3c4b5a69';
 const OTHER_CLIENT_ID = '9a1c7e52-0b3d-4e8f-8c6a-7d5e4f3a2b10';
@@ -20,7 +21,7 @@ let mock;
 let database;
 
 // Starts a copy of the backend with the given settings and returns its address.
-async function startBackend(overrides = {}) {
+async function startBackend(overrides = {}, providers = {}) {
   const config = loadConfig({
     NODE_ENV: 'test',
     OPENROUTER_API_KEY: MOCK_KEY,
@@ -28,7 +29,7 @@ async function startBackend(overrides = {}) {
     OPENROUTER_BASE_URL: mock.baseUrl,
     ...overrides,
   });
-  const app = setupApp(express(), config);
+  const app = setupApp(express(), config, providers);
   const server = await new Promise((resolve) => {
     const s = app.listen(0, '127.0.0.1', () => resolve(s));
   });
@@ -48,6 +49,22 @@ async function askWithModel(model, extra = {}) {
   const baseUrl = await startBackend({ OPENROUTER_MODEL: model, ...extra });
   const response = await ask(baseUrl, { question: 'What is photosynthesis?' });
   return { response, data: await response.json() };
+}
+
+// Starts the backend with stand-in AI providers (for fallback tests).
+async function startBackendWithProviders(providers) {
+  const config = loadConfig({
+    NODE_ENV: 'test',
+    OPENROUTER_API_KEY: MOCK_KEY,
+    OPENROUTER_MODEL: 'mock/ok',
+    OPENROUTER_BASE_URL: mock.baseUrl,
+  });
+  const app = setupApp(express(), config, providers);
+  const server = await new Promise((resolve) => {
+    const s = app.listen(0, '127.0.0.1', () => resolve(s));
+  });
+  servers.push(server);
+  return `http://127.0.0.1:${server.address().port}`;
 }
 
 // Starts the backend with a stand-in web search service (no real web calls).
@@ -272,7 +289,15 @@ describe('POST /api/ask: when the AI service has a problem', () => {
   });
 
   test('in production, developer hints are not sent to visitors', async () => {
-    const baseUrl = await startBackend({ NODE_ENV: 'production', OPENROUTER_API_KEY: '' });
+    const noPollinations = {
+      explain: async () => { throw new Error('disabled in test'); },
+      isConfigured: () => false,
+      getModel: () => null,
+    };
+    const baseUrl = await startBackend(
+      { NODE_ENV: 'production', OPENROUTER_API_KEY: '' },
+      { pollinations: noPollinations },
+    );
     const data = await (await ask(baseUrl, { question: 'What is gravity?' })).json();
     assert.equal(data.error.code, 'AI_NOT_CONFIGURED');
     assert.equal(data.error.hint, undefined);
@@ -513,5 +538,69 @@ describe('Web search', () => {
 
     assert.equal(response.status, 200);
     assert.equal(data.answer, MOCK_ANSWER);
+  });
+});
+
+describe('Backup AI fallback', () => {
+  const failingAi = {
+    explain: async () => {
+      throw new AppError(429, 'AI_RATE_LIMITED', 'limited');
+    },
+    isConfigured: () => true,
+    getModel: () => 'mock/limited',
+  };
+  const backupAi = {
+    explain: async () => ({ answer: '# Backup answer', model: 'mock/gemini', truncated: false }),
+    isConfigured: () => true,
+    getModel: () => 'mock/gemini',
+  };
+
+  test('when the main AI is rate-limited, the backup AI answers instead', async () => {
+    const baseUrl = await startBackendWithProviders({ ai: failingAi, gemini: backupAi });
+
+    const response = await ask(baseUrl, { question: 'What is gravity?' });
+    const data = await response.json();
+
+    assert.equal(response.status, 200);
+    assert.equal(data.answer, '# Backup answer');
+    assert.equal(data.model, 'mock/gemini');
+  });
+
+  test('without a working backup AI, the original error is returned', async () => {
+    const stillLimited = {
+      explain: async () => { throw new AppError(429, 'AI_RATE_LIMITED', 'limited'); },
+      isConfigured: () => true,
+      getModel: () => 'mock/pollinations',
+    };
+    const baseUrl = await startBackendWithProviders({
+      ai: failingAi,
+      gemini: { ...backupAi, isConfigured: () => false },
+      pollinations: stillLimited,
+    });
+
+    const response = await ask(baseUrl, { question: 'What is gravity?' });
+    const data = await response.json();
+
+    assert.equal(response.status, 429);
+    assert.equal(data.error.code, 'AI_RATE_LIMITED');
+  });
+
+  test('when main and Gemini fail, the no-key fallback answers', async () => {
+    const baseUrl = await startBackendWithProviders({
+      ai: failingAi,
+      gemini: { ...backupAi, isConfigured: () => false },
+      pollinations: {
+        explain: async () => ({ answer: '# No-key answer', model: 'mock/pollinations', truncated: false }),
+        isConfigured: () => true,
+        getModel: () => 'mock/pollinations',
+      },
+    });
+
+    const response = await ask(baseUrl, { question: 'What is gravity?' });
+    const data = await response.json();
+
+    assert.equal(response.status, 200);
+    assert.equal(data.answer, '# No-key answer');
+    assert.equal(data.model, 'mock/pollinations');
   });
 });

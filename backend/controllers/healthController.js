@@ -2,7 +2,7 @@
 // A quick way to check that the backend is running and what is switched on.
 // It reports only yes/no facts. It never reveals a key.
 
-export function createHealthController({ config, ai, history }) {
+export function createHealthController({ config, ai, history, gemini, pollinations }) {
   return function health(req, res) {
     res.json({
       ok: true,
@@ -20,6 +20,14 @@ export function createHealthController({ config, ai, history }) {
       webSearch: {
         configured: Boolean(config.search?.enabled),
         provider: config.search?.tavilyApiKey ? 'tavily' : config.search?.serperApiKey ? 'serper' : 'duckduckgo',
+      },
+      gemini: {
+        configured: gemini?.isConfigured() ?? false,
+        model: gemini?.getModel() ?? null,
+      },
+      pollinations: {
+        configured: pollinations?.isConfigured() ?? false,
+        model: pollinations?.getModel() ?? null,
       },
       limits: {
         maxQuestionLength: config.maxQuestionLength,

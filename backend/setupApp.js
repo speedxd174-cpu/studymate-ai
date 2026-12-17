@@ -9,10 +9,34 @@ import { createSearchService } from './services/searchService.js';
 import { createCors, securityHeaders } from './middleware/security.js';
 import { createErrorHandler, notFoundHandler } from './middleware/errorHandler.js';
 
-// overrides.search lets tests inject a stand-in search service, so the test
-// run never touches the real web.
+// overrides ({ ai, gemini, pollinations, search }) lets tests inject
+// stand-in services, so the test run never touches the real web or providers.
 export function setupApp(app, config, overrides = {}) {
-  const ai = createOpenRouterService(config.openrouter);
+  const ai = overrides.ai ?? createOpenRouterService(config.openrouter);
+  // Gemini's OpenAI-compatible endpoint speaks the same API shape, so the
+  // same service code drives it with different settings.
+  const gemini = overrides.gemini ?? createOpenRouterService({
+    ...config.gemini,
+    timeoutMs: config.openrouter.timeoutMs,
+    maxTokens: config.openrouter.maxTokens,
+  });
+  // Pollinations anonymous tier needs no key; "anonymous" just satisfies the
+  // service's key check. The legacy /openai endpoint accepts chat requests.
+  // Disabled in tests (like web search) and by default (broken upstream
+  // alias, see env.js) unless a test injects its own.
+  const pollinations = overrides.pollinations ?? (config.isTest || !config.pollinations.enabled
+    ? {
+      explain: async () => { throw new Error('Pollinations fallback is disabled in tests.'); },
+      isConfigured: () => false,
+      getModel: () => null,
+    }
+    : createOpenRouterService({
+      apiKey: 'anonymous',
+      model: config.pollinations.model,
+      baseUrl: config.pollinations.baseUrl,
+      timeoutMs: config.openrouter.timeoutMs,
+      maxTokens: config.openrouter.maxTokens,
+    }));
   const history = createHistoryService(config.supabase);
   const search = overrides.search ?? createSearchService(config.search);
 
@@ -40,7 +64,7 @@ export function setupApp(app, config, overrides = {}) {
     res.json({ ok: true, message: 'StudyMate AI backend is running. Try GET /api/health.' });
   });
 
-  app.use('/api', createApiRoutes({ config, ai, history, search }));
+  app.use('/api', createApiRoutes({ config, ai, history, search, gemini, pollinations }));
 
   app.use(notFoundHandler);
   app.use(createErrorHandler(config));

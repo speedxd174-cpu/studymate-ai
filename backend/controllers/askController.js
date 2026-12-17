@@ -2,7 +2,22 @@
 // Takes a validated question, gets an explanation from the AI model, saves it
 // to history when the database is switched on, and returns it.
 
-export function createAskController({ ai, history, search }) {
+// Provider failures that are worth retrying on a backup AI (Gemini, then
+// the no-key Pollinations fallback).
+// Content refusals (AI_BLOCKED) are deliberately not retried.
+const FALLBACK_CODES = new Set([
+  'AI_NOT_CONFIGURED',
+  'AI_INVALID_KEY',
+  'AI_NO_CREDITS',
+  'AI_RATE_LIMITED',
+  'AI_TIMEOUT',
+  'AI_EMPTY_RESPONSE',
+  'AI_MODEL_UNAVAILABLE',
+  'AI_UNREACHABLE',
+  'AI_ERROR',
+]);
+
+export function createAskController({ ai, history, search, gemini, pollinations }) {
   return async function ask(req, res) {
     const { question, level } = req.validated;
 
@@ -18,7 +33,28 @@ export function createAskController({ ai, history, search }) {
       }
     }
 
-    const result = await ai.explain({ question, level, searchContext });
+    let result;
+    try {
+      result = await ai.explain({ question, level, searchContext });
+    } catch (firstError) {
+      if (!FALLBACK_CODES.has(firstError.code)) throw firstError;
+      let error = firstError;
+      if (gemini?.isConfigured()) {
+        try {
+          result = await gemini.explain({ question, level, searchContext });
+        } catch (geminiError) {
+          error = geminiError;
+        }
+      }
+      if (!result && pollinations?.isConfigured() && FALLBACK_CODES.has(error.code)) {
+        try {
+          result = await pollinations.explain({ question, level, searchContext });
+        } catch {
+          // Last-resort failed too: surface the original, more meaningful error.
+        }
+      }
+      if (!result) throw error;
+    }
 
     // Saving is a bonus. If it fails, the student still gets their answer.
     let saved = null;

@@ -79,6 +79,25 @@ export function loadConfig(env = process.env) {
       maxTokens: readNumber(env.OPENROUTER_MAX_TOKENS, 1500, { min: 100, max: 8000 }),
     },
 
+    // Backup AI provider (Google Gemini free tier, via its OpenAI-compatible
+    // endpoint). Used only when the main provider fails (busy, out of quota,
+    // empty reply, ...). Get a free key at https://aistudio.google.com/apikey
+    gemini: {
+      apiKey: readText(env.GEMINI_API_KEY),
+      model: readText(env.GEMINI_MODEL, 'gemini-4-hydrogen'),
+      baseUrl: readText(env.GEMINI_BASE_URL, 'https://generativelanguage.googleapis.com/v1beta/openai').replace(/\/+$/, ''),
+    },
+
+    // Last-resort AI (Pollinations anonymous tier): free, no API key or
+    // signup needed, but its anonymous model alias is currently broken
+    // upstream (verified Dec 2026), so it stays OFF until POLLINATIONS_ENABLED=true
+    // is set deliberately. Rate-limited (~1 reply / 45s per network) even then.
+    pollinations: {
+      enabled: readText(env.POLLINATIONS_ENABLED).toLowerCase() === 'true',
+      model: readText(env.POLLINATIONS_MODEL, 'openai'),
+      baseUrl: readText(env.POLLINATIONS_BASE_URL, 'https://text.pollinations.ai').replace(/\/+$/, ''),
+    },
+
     supabase: {
       url: readText(env.SUPABASE_URL),
       secretKey: readText(env.SUPABASE_SECRET_KEY),
