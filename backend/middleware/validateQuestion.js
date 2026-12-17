@@ -5,6 +5,20 @@ import { LEVELS } from '../config/systemPrompt.js';
 
 const MIN_LENGTH = 3;
 
+// Optional AI provider/model selection (both or neither; the controller
+// checks the pair against the verified catalogue).
+function readSelectionField(value) {
+  if (value === undefined || value === null || value === '') return undefined;
+  if (typeof value !== 'string') {
+    throw new AppError(400, 'INVALID_MODEL_SELECTION', 'AI provider and model must be text.');
+  }
+  const trimmed = value.trim();
+  if (trimmed.length > 100 || !/^[A-Za-z0-9][A-Za-z0-9._\-/:@~]*$/.test(trimmed)) {
+    throw new AppError(400, 'INVALID_MODEL_SELECTION', 'AI provider and model must be text.');
+  }
+  return trimmed;
+}
+
 export function createQuestionValidator({ maxQuestionLength }) {
   return function validateQuestion(req, res, next) {
     const body = req.body ?? {};
@@ -37,7 +51,10 @@ export function createQuestionValidator({ maxQuestionLength }) {
       level = body.level;
     }
 
-    req.validated = { question, level };
+    const provider = readSelectionField(body.provider);
+    const model = readSelectionField(body.model);
+
+    req.validated = { question, level, provider, model };
     next();
   };
 }

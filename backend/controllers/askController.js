@@ -2,6 +2,9 @@
 // Takes a validated question, gets an explanation from the AI model, saves it
 // to history when the database is switched on, and returns it.
 
+import { AppError } from '../utils/AppError.js';
+import { findCatalogueModel } from '../config/modelCatalogue.js';
+
 // Provider failures that are worth retrying on a backup AI (Gemini, then
 // the no-key Pollinations fallback).
 // Content refusals (AI_BLOCKED) are deliberately not retried.
@@ -17,9 +20,9 @@ const FALLBACK_CODES = new Set([
   'AI_ERROR',
 ]);
 
-export function createAskController({ ai, history, search, gemini, pollinations }) {
+export function createAskController({ ai, history, search, gemini, pollinations, resolveModel }) {
   return async function ask(req, res) {
-    const { question, level } = req.validated;
+    const { question, level, provider, model } = req.validated;
 
     // Fresh web results first, so current questions (latest news, dates,
     // recent events) are answered from today's information, not memory.
@@ -34,26 +37,44 @@ export function createAskController({ ai, history, search, gemini, pollinations 
     }
 
     let result;
-    try {
-      result = await ai.explain({ question, level, searchContext });
-    } catch (firstError) {
-      if (!FALLBACK_CODES.has(firstError.code)) throw firstError;
-      let error = firstError;
-      if (gemini?.isConfigured()) {
-        try {
-          result = await gemini.explain({ question, level, searchContext });
-        } catch (geminiError) {
-          error = geminiError;
-        }
+    if (provider || model) {
+      // Explicit student choice: use exactly that model. Never silently
+      // switch to a different provider when it fails — show the error so
+      // the student can pick another verified model.
+      if (!provider || !model) {
+        throw new AppError(400, 'INVALID_MODEL_SELECTION', 'Choose both an AI provider and a model, or leave the model on Auto.');
       }
-      if (!result && pollinations?.isConfigured() && FALLBACK_CODES.has(error.code)) {
-        try {
-          result = await pollinations.explain({ question, level, searchContext });
-        } catch {
-          // Last-resort failed too: surface the original, more meaningful error.
-        }
+      if (!findCatalogueModel(provider, model)) {
+        throw new AppError(400, 'UNKNOWN_MODEL', 'That AI model is not available. Please pick one from the model list.');
       }
-      if (!result) throw error;
+      const service = resolveModel?.(provider, model);
+      if (!service) {
+        throw new AppError(503, 'PROVIDER_NOT_CONFIGURED', 'That AI provider is not connected yet. Please choose another model.');
+      }
+      result = await service.explain({ question, level, searchContext });
+    } else {
+      // Auto mode: default provider, with the documented backup chain.
+      try {
+        result = await ai.explain({ question, level, searchContext });
+      } catch (firstError) {
+        if (!FALLBACK_CODES.has(firstError.code)) throw firstError;
+        let error = firstError;
+        if (gemini?.isConfigured()) {
+          try {
+            result = await gemini.explain({ question, level, searchContext });
+          } catch (geminiError) {
+            error = geminiError;
+          }
+        }
+        if (!result && pollinations?.isConfigured() && FALLBACK_CODES.has(error.code)) {
+          try {
+            result = await pollinations.explain({ question, level, searchContext });
+          } catch {
+            // Last-resort failed too: surface the original, more meaningful error.
+          }
+        }
+        if (!result) throw error;
+      }
     }
 
     // Saving is a bonus. If it fails, the student still gets their answer.

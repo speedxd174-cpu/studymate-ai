@@ -604,3 +604,84 @@ describe('Backup AI fallback', () => {
     assert.equal(data.model, 'mock/pollinations');
   });
 });
+
+describe('Model selection', () => {
+  test('GET /api/models lists verified models for configured providers only', async () => {
+    const baseUrl = await startBackend();
+    const response = await fetch(`${baseUrl}/api/models`);
+    const data = await response.json();
+
+    assert.equal(response.status, 200);
+    assert.equal(data.default.provider, 'openrouter');
+    const ids = data.models.map((m) => `${m.provider}:${m.id}`);
+    assert.ok(ids.includes('openrouter:openrouter/free'));
+    assert.ok(ids.includes('openrouter:z-ai/glm-5.3:free'));
+    assert.ok(!ids.some((id) => id.startsWith('gemini:')), 'Gemini hidden until its key is set');
+    assert.ok(!ids.some((id) => id.includes('muse-ember')), 'unverified models are never listed');
+  });
+
+  test('asking for an unknown model is a clear 400', async () => {
+    const baseUrl = await startBackend();
+    const response = await ask(baseUrl, { question: 'What is gravity?', provider: 'openrouter', model: 'unknown/model:free' });
+    const data = await response.json();
+    assert.equal(response.status, 400);
+    assert.equal(data.error.code, 'UNKNOWN_MODEL');
+  });
+
+  test('provider without model is a clear 400', async () => {
+    const baseUrl = await startBackend();
+    const response = await ask(baseUrl, { question: 'What is gravity?', provider: 'openrouter' });
+    const data = await response.json();
+    assert.equal(response.status, 400);
+    assert.equal(data.error.code, 'INVALID_MODEL_SELECTION');
+  });
+
+  test('a verified model whose provider has no key yet gives 503', async () => {
+    const baseUrl = await startBackend();
+    const response = await ask(baseUrl, { question: 'What is gravity?', provider: 'gemini', model: 'gemini-4-hydrogen' });
+    const data = await response.json();
+    assert.equal(response.status, 503);
+    assert.equal(data.error.code, 'PROVIDER_NOT_CONFIGURED');
+  });
+
+  test('an explicit model choice is used exactly, with no silent fallback', async () => {
+    let backupCalled = false;
+    const chosen = {
+      explain: async () => { throw new AppError(429, 'AI_RATE_LIMITED', 'limited'); },
+      isConfigured: () => true,
+      getModel: () => 'z-ai/glm-5.3:free',
+    };
+    const backup = {
+      explain: async () => { backupCalled = true; return { answer: '# Backup', model: 'mock/gemini', truncated: false }; },
+      isConfigured: () => true,
+      getModel: () => 'mock/gemini',
+    };
+    const baseUrl = await startBackendWithProviders({
+      gemini: backup,
+      resolveModel: () => chosen,
+    });
+
+    const response = await ask(baseUrl, { question: 'What is gravity?', provider: 'openrouter', model: 'z-ai/glm-5.3:free' });
+    const data = await response.json();
+
+    assert.equal(response.status, 429);
+    assert.equal(data.error.code, 'AI_RATE_LIMITED');
+    assert.equal(backupCalled, false);
+  });
+
+  test('an explicit model choice answers with that model', async () => {
+    const chosen = {
+      explain: async () => ({ answer: '# Chosen answer', model: 'z-ai/glm-5.3:free', truncated: false }),
+      isConfigured: () => true,
+      getModel: () => 'z-ai/glm-5.3:free',
+    };
+    const baseUrl = await startBackendWithProviders({ resolveModel: () => chosen });
+
+    const response = await ask(baseUrl, { question: 'What is gravity?', provider: 'openrouter', model: 'z-ai/glm-5.3:free' });
+    const data = await response.json();
+
+    assert.equal(response.status, 200);
+    assert.equal(data.answer, '# Chosen answer');
+    assert.equal(data.model, 'z-ai/glm-5.3:free');
+  });
+});

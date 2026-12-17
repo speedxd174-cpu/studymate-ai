@@ -70,9 +70,18 @@ async function request(path, { method = 'GET', body, timeoutMs = 15000 } = {}) {
 }
 
 // Ask the AI a question. Free AI models can be slow, so we wait longer here.
-export function askQuestion(question, level) {
-  return request('/api/ask', { method: 'POST', body: { question, level }, timeoutMs: 70000 });
+// selection ({ provider, model }) is sent only when the student picked a
+// specific model; without it the backend uses its default chain.
+export function askQuestion(question, level, selection) {
+  const body = { question, level };
+  if (selection?.provider && selection?.model) {
+    body.provider = selection.provider;
+    body.model = selection.model;
+  }
+  return request('/api/ask', { method: 'POST', body, timeoutMs: 70000 });
 }
+
+export const getModels = () => request('/api/models');
 
 export const getHealth = () => request('/api/health', { timeoutMs: 8000 });
 export const getHistory = () => request('/api/history');

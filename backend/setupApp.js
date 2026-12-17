@@ -9,8 +9,9 @@ import { createSearchService } from './services/searchService.js';
 import { createCors, securityHeaders } from './middleware/security.js';
 import { createErrorHandler, notFoundHandler } from './middleware/errorHandler.js';
 
-// overrides ({ ai, gemini, pollinations, search }) lets tests inject
-// stand-in services, so the test run never touches the real web or providers.
+// overrides ({ ai, gemini, pollinations, search, resolveModel }) lets tests
+// inject stand-in services, so the test run never touches the real web or
+// the real AI providers.
 export function setupApp(app, config, overrides = {}) {
   const ai = overrides.ai ?? createOpenRouterService(config.openrouter);
   // Gemini's OpenAI-compatible endpoint speaks the same API shape, so the
@@ -40,6 +41,33 @@ export function setupApp(app, config, overrides = {}) {
   const history = createHistoryService(config.supabase);
   const search = overrides.search ?? createSearchService(config.search);
 
+  // Builds (and caches) the AI service for an explicit student model choice.
+  // Returns null when that provider has no key configured on this server.
+  const modelServiceCache = new Map();
+  function resolveModel(provider, model) {
+    if (overrides.resolveModel) return overrides.resolveModel(provider, model);
+    const cacheKey = `${provider}:${model}`;
+    if (modelServiceCache.has(cacheKey)) return modelServiceCache.get(cacheKey);
+
+    let service = null;
+    if (provider === 'openrouter' && config.openrouter.apiKey) {
+      service = model === config.openrouter.model
+        ? ai
+        : createOpenRouterService({ ...config.openrouter, model });
+    } else if (provider === 'gemini' && config.gemini.apiKey) {
+      service = model === config.gemini.model
+        ? gemini
+        : createOpenRouterService({
+          ...config.gemini,
+          model,
+          timeoutMs: config.openrouter.timeoutMs,
+          maxTokens: config.openrouter.maxTokens,
+        });
+    }
+    if (service) modelServiceCache.set(cacheKey, service);
+    return service;
+  }
+
   app.disable('x-powered-by');
   if (config.trustProxy) app.set('trust proxy', 1);
 
@@ -64,7 +92,7 @@ export function setupApp(app, config, overrides = {}) {
     res.json({ ok: true, message: 'StudyMate AI backend is running. Try GET /api/health.' });
   });
 
-  app.use('/api', createApiRoutes({ config, ai, history, search, gemini, pollinations }));
+  app.use('/api', createApiRoutes({ config, ai, history, search, gemini, pollinations, resolveModel }));
 
   app.use(notFoundHandler);
   app.use(createErrorHandler(config));

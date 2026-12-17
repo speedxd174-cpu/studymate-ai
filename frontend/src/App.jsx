@@ -10,7 +10,7 @@ import StatusBanner from './components/StatusBanner.jsx';
 import Toasts, { useToasts } from './components/Toast.jsx';
 import HomePage from './pages/HomePage.jsx';
 import HistoryPage from './pages/HistoryPage.jsx';
-import { askQuestion, getHealth } from './services/api.js';
+import { askQuestion, getHealth, getModels } from './services/api.js';
 
 const DEFAULT_MAX_LENGTH = 1000;
 const MIN_LENGTH = 3;
@@ -26,6 +26,8 @@ export default function App() {
   const [backend, setBackend] = useState({ status: 'checking', aiConfigured: null, maxQuestionLength: DEFAULT_MAX_LENGTH });
   const [question, setQuestion] = useState('');
   const [level, setLevel] = useState('any');
+  const [models, setModels] = useState([]);
+  const [selection, setSelection] = useState('auto'); // "auto" or "provider:model"
   const [fieldError, setFieldError] = useState('');
   const [ask, setAsk] = useState({ status: 'idle' }); // idle | loading | success | error
 
@@ -52,6 +54,15 @@ export default function App() {
   useEffect(() => {
     checkBackend();
   }, [checkBackend]);
+
+  // Load the verified models this server can actually run (key configured).
+  useEffect(() => {
+    let cancelled = false;
+    getModels()
+      .then((data) => { if (!cancelled) setModels(data.models || []); })
+      .catch(() => { if (!cancelled) setModels([]); });
+    return () => { cancelled = true; };
+  }, []);
 
   // ---- Moving around the site ---------------------------------------------
   useEffect(() => {
@@ -120,7 +131,12 @@ export default function App() {
     });
 
     try {
-      const data = await askQuestion(trimmed, level === 'any' ? undefined : level);
+      const selected = models.find((m) => `${m.provider}:${m.id}` === selection);
+      const data = await askQuestion(
+        trimmed,
+        level === 'any' ? undefined : level,
+        selected ? { provider: selected.provider, model: selected.id } : undefined,
+      );
       if (requestNumber !== latestRequest.current) return;
       setAsk({
         status: 'success',
@@ -180,6 +196,9 @@ export default function App() {
     onClear: handleClear,
     level,
     onLevelChange: setLevel,
+    models,
+    selection,
+    onSelectionChange: setSelection,
     maxLength: backend.maxQuestionLength,
     error: fieldError,
     inputRef,

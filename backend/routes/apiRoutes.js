@@ -1,6 +1,7 @@
 // The list of API addresses (routes) and what handles each one.
 //
 //   GET    /api/health        is the backend running?
+//   GET    /api/models        verified models the student can pick
 //   POST   /api/ask           ask a question, get an explanation
 //   GET    /api/history       this browser's saved questions
 //   DELETE /api/history/:id   delete one saved question
@@ -9,22 +10,25 @@
 import { Router } from 'express';
 import { createAskController } from '../controllers/askController.js';
 import { createHealthController } from '../controllers/healthController.js';
+import { createModelsController } from '../controllers/modelsController.js';
 import { createHistoryController } from '../controllers/historyController.js';
 import { createQuestionValidator } from '../middleware/validateQuestion.js';
 import { createAskLimiter, createGeneralLimiter } from '../middleware/rateLimiter.js';
 import { readClientId, requireClientId } from '../middleware/clientId.js';
 
-export function createApiRoutes({ config, ai, history, search, gemini, pollinations }) {
+export function createApiRoutes({ config, ai, history, search, gemini, pollinations, resolveModel }) {
   const router = Router();
 
-  const ask = createAskController({ ai, history, search, gemini, pollinations });
+  const ask = createAskController({ ai, history, search, gemini, pollinations, resolveModel });
   const health = createHealthController({ config, ai, history, gemini, pollinations });
+  const models = createModelsController({ config });
   const historyController = createHistoryController({ history });
 
   router.use(createGeneralLimiter());
   router.use(readClientId);
 
   router.get('/health', health);
+  router.get('/models', models);
 
   router.post('/ask', createAskLimiter(config), createQuestionValidator(config), ask);
 

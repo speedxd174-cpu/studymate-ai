@@ -8,6 +8,11 @@ const LEVELS = [
   { value: 'university', label: 'University' },
 ];
 
+const PROVIDER_LABELS = {
+  openrouter: 'OpenRouter',
+  gemini: 'Google Gemini',
+};
+
 export default function QuestionForm({
   question,
   onQuestionChange,
@@ -15,6 +20,9 @@ export default function QuestionForm({
   onClear,
   level,
   onLevelChange,
+  models = [],
+  selection = 'auto',
+  onSelectionChange,
   loading,
   maxLength,
   error,
@@ -101,6 +109,23 @@ export default function QuestionForm({
             ))}
           </div>
         </fieldset>
+
+        <label className="model-select">
+          <span>AI model</span>
+          <select
+            value={selection}
+            onChange={(event) => onSelectionChange?.(event.target.value)}
+            disabled={!models.length || loading}
+            aria-label="AI model"
+          >
+            <option value="auto">Auto (recommended)</option>
+            {models.map((m) => (
+              <option key={`${m.provider}:${m.id}`} value={`${m.provider}:${m.id}`}>
+                {(PROVIDER_LABELS[m.provider] || m.provider)} — {m.label}
+              </option>
+            ))}
+          </select>
+        </label>
 
         <div className="ask__actions">
           <button type="button" className="btn btn--quiet" onClick={onClear} disabled={!question || loading}>
