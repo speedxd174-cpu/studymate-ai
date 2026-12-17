@@ -24,7 +24,7 @@ export default function AnswerPanel({ ask, onRetry, onNewQuestion, notify, panel
       <div className="container container--narrow">
         {ask.status === 'loading' && <LoadingCard question={ask.question} />}
         {ask.status === 'error' && <ErrorCard ask={ask} onRetry={onRetry} />}
-        {ask.status === 'success' && <AnswerCard ask={ask} onNewQuestion={onNewQuestion} notify={notify} />}
+        {ask.status === 'success' && <AnswerCard ask={ask} onRetry={onRetry} onNewQuestion={onNewQuestion} notify={notify} />}
       </div>
     </section>
   );
@@ -98,7 +98,7 @@ function ErrorCard({ ask, onRetry }) {
   );
 }
 
-function AnswerCard({ ask, onNewQuestion, notify }) {
+function AnswerCard({ ask, onRetry, onNewQuestion, notify }) {
   const [copied, setCopied] = useState(false);
 
   // Show "Copied" on the button for a moment.
@@ -141,6 +141,10 @@ function AnswerCard({ ask, onNewQuestion, notify }) {
           <button type="button" className="btn btn--outline" onClick={handleCopy}>
             <Icon name={copied ? 'check' : 'copy'} size={18} />
             {copied ? 'Copied' : 'Copy answer'}
+          </button>
+          <button type="button" className="btn btn--quiet" onClick={onRetry} disabled={!ask.question}>
+            <Icon name="refresh" size={18} />
+            Regenerate
           </button>
           <button type="button" className="btn btn--quiet" onClick={onNewQuestion}>
             <Icon name="plus" size={18} />
