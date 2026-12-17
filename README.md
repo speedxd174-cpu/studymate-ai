@@ -28,7 +28,8 @@ React frontend -- POST /api/ask --> Express backend --> OpenRouter --> AI model
 - **Website:** https://studymate-ai-iota-seven.vercel.app
 - **GitHub:** https://github.com/speedxd174-cpu/studymate-ai — every push to `main` deploys automatically.
 - One Vercel project serves both parts: `frontend/` builds to static files, `api/index.js` runs the Express backend as a serverless function, and `vercel.json` rewrites `/api/*` to it — same address, so no `VITE_API_URL` or CORS setup is needed in production.
-- Secrets are Vercel environment variables (never in Git): `OPENROUTER_API_KEY` is required for AI answers; `SUPABASE_URL` + `SUPABASE_SECRET_KEY` turn on saved history. Until the OpenRouter key is set, the site loads normally and shows a "not connected" banner instead of fake answers.
+- Secrets are Vercel environment variables (never in Git): `OPENROUTER_API_KEY` is required for AI answers; `SUPABASE_URL` + `SUPABASE_SECRET_KEY` turn on saved history; `SERPER_API_KEY` turns on live web search so answers can include current news and events, with a Sources section. (Without a search key, free DuckDuckGo search is tried; answers still work if search is unavailable.)
+- Before answering, the backend searches the web (Serper → Google results) and gives the top results to the AI model, so latest-news questions use today's information instead of training-data memory.
 
 ## Project structure
 

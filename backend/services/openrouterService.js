@@ -11,7 +11,7 @@ const KEYS_PAGE = 'https://openrouter.ai/settings/keys';
 export function createOpenRouterService(settings) {
   const { apiKey, model, baseUrl, timeoutMs, maxTokens } = settings;
 
-  async function explain({ question, level }) {
+  async function explain({ question, level, searchContext }) {
     if (!apiKey) {
       throw new AppError(503, 'AI_NOT_CONFIGURED', "StudyMate's AI isn't connected yet. Please try again later.", {
         hint: 'OPENROUTER_API_KEY is empty. Add your key to backend/.env, save the file, then restart the backend.',
@@ -31,7 +31,7 @@ export function createOpenRouterService(settings) {
         },
         body: JSON.stringify({
           model,
-          messages: buildMessages({ question, level }),
+          messages: buildMessages({ question, level, searchContext }),
           max_tokens: maxTokens,
           temperature: 0.4,
         }),

@@ -17,6 +17,10 @@ export function createHealthController({ config, ai, history }) {
       history: {
         configured: history.isConfigured(),
       },
+      webSearch: {
+        configured: Boolean(config.search?.enabled),
+        provider: config.search?.tavilyApiKey ? 'tavily' : config.search?.serperApiKey ? 'serper' : 'duckduckgo',
+      },
       limits: {
         maxQuestionLength: config.maxQuestionLength,
       },

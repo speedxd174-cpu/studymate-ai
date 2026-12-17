@@ -14,10 +14,10 @@ import { createQuestionValidator } from '../middleware/validateQuestion.js';
 import { createAskLimiter, createGeneralLimiter } from '../middleware/rateLimiter.js';
 import { readClientId, requireClientId } from '../middleware/clientId.js';
 
-export function createApiRoutes({ config, ai, history }) {
+export function createApiRoutes({ config, ai, history, search }) {
   const router = Router();
 
-  const ask = createAskController({ ai, history });
+  const ask = createAskController({ ai, history, search });
   const health = createHealthController({ config, ai, history });
   const historyController = createHistoryController({ history });
 

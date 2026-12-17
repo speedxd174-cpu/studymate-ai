@@ -50,6 +50,22 @@ async function askWithModel(model, extra = {}) {
   return { response, data: await response.json() };
 }
 
+// Starts the backend with a stand-in web search service (no real web calls).
+async function startBackendWithSearch(search) {
+  const config = loadConfig({
+    NODE_ENV: 'test',
+    OPENROUTER_API_KEY: MOCK_KEY,
+    OPENROUTER_MODEL: 'mock/ok',
+    OPENROUTER_BASE_URL: mock.baseUrl,
+  });
+  const app = setupApp(express(), config, { search });
+  const server = await new Promise((resolve) => {
+    const s = app.listen(0, '127.0.0.1', () => resolve(s));
+  });
+  servers.push(server);
+  return `http://127.0.0.1:${server.address().port}`;
+}
+
 before(async () => {
   mock = await startMockOpenRouter();
   database = await startMockSupabase();
@@ -463,5 +479,39 @@ describe('General', () => {
     const response = await fetch(`${baseUrl}/api/health`);
     assert.equal(response.headers.get('x-content-type-options'), 'nosniff');
     assert.equal(response.headers.get('x-powered-by'), null);
+  });
+});
+
+describe('Web search', () => {
+  test('fresh web results are included in the question sent to the AI', async () => {
+    const baseUrl = await startBackendWithSearch({
+      search: async (question) => `[1] Big news today\nURL: https://example.com/news\nHeadline about ${question}`,
+    });
+    const before = mock.requests.length;
+
+    const response = await ask(baseUrl, { question: 'What is the latest news?' });
+    const data = await response.json();
+
+    assert.equal(response.status, 200);
+    assert.equal(data.answer, MOCK_ANSWER);
+
+    const sent = mock.requests.slice(before);
+    const userMessage = sent.at(-1).body.messages[1].content;
+    assert.ok(userMessage.includes('Big news today'));
+    assert.ok(userMessage.includes('https://example.com/news'));
+    assert.ok(userMessage.includes('## Sources'));
+    assert.ok(userMessage.includes('What is the latest news?'));
+  });
+
+  test('when search fails, the student still gets an answer', async () => {
+    const baseUrl = await startBackendWithSearch({
+      search: async () => { throw new Error('search is down'); },
+    });
+
+    const response = await ask(baseUrl, { question: 'What is photosynthesis?' });
+    const data = await response.json();
+
+    assert.equal(response.status, 200);
+    assert.equal(data.answer, MOCK_ANSWER);
   });
 });

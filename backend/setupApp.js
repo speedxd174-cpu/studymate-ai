@@ -5,12 +5,16 @@ import express from 'express';
 import { createApiRoutes } from './routes/apiRoutes.js';
 import { createOpenRouterService } from './services/openrouterService.js';
 import { createHistoryService } from './services/historyService.js';
+import { createSearchService } from './services/searchService.js';
 import { createCors, securityHeaders } from './middleware/security.js';
 import { createErrorHandler, notFoundHandler } from './middleware/errorHandler.js';
 
-export function setupApp(app, config) {
+// overrides.search lets tests inject a stand-in search service, so the test
+// run never touches the real web.
+export function setupApp(app, config, overrides = {}) {
   const ai = createOpenRouterService(config.openrouter);
   const history = createHistoryService(config.supabase);
+  const search = overrides.search ?? createSearchService(config.search);
 
   app.disable('x-powered-by');
   if (config.trustProxy) app.set('trust proxy', 1);
@@ -36,7 +40,7 @@ export function setupApp(app, config) {
     res.json({ ok: true, message: 'StudyMate AI backend is running. Try GET /api/health.' });
   });
 
-  app.use('/api', createApiRoutes({ config, ai, history }));
+  app.use('/api', createApiRoutes({ config, ai, history, search }));
 
   app.use(notFoundHandler);
   app.use(createErrorHandler(config));

@@ -54,10 +54,12 @@ export function loadConfig(env = process.env) {
     dotenv.config({ path: path.join(backendFolder, '.env'), quiet: true });
   }
 
+  const isTest = env.NODE_ENV === 'test';
+
   return {
     port: readNumber(env.PORT, 3001, { max: 65535 }),
     isProduction: env.NODE_ENV === 'production',
-    isTest: env.NODE_ENV === 'test',
+    isTest,
 
     // Vercel sits in front of the app as a proxy. Trusting it lets the rate
     // limiter see each visitor's real IP address.
@@ -80,6 +82,17 @@ export function loadConfig(env = process.env) {
     supabase: {
       url: readText(env.SUPABASE_URL),
       secretKey: readText(env.SUPABASE_SECRET_KEY),
+    },
+
+    // Live web search for current facts (latest news, dates, recent events).
+    // Free DuckDuckGo search by default; a Tavily key upgrades result quality.
+    // Off during tests so the test run never touches the real web.
+    search: {
+      enabled: readText(env.WEB_SEARCH_ENABLED, 'true').toLowerCase() !== 'false' && !isTest,
+      tavilyApiKey: readText(env.TAVILY_API_KEY),
+      serperApiKey: readText(env.SERPER_API_KEY),
+      timeoutMs: readNumber(env.WEB_SEARCH_TIMEOUT_MS, 8000, { min: 1000, max: 30000 }),
+      maxResults: readNumber(env.WEB_SEARCH_MAX_RESULTS, 5, { min: 1, max: 10 }),
     },
   };
 }
