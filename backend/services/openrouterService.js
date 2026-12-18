@@ -9,12 +9,21 @@ import { buildMessages } from '../config/systemPrompt.js';
 const KEYS_PAGE = 'https://openrouter.ai/settings/keys';
 
 export function createOpenRouterService(settings) {
-  const { apiKey, model, baseUrl, timeoutMs, maxTokens } = settings;
+  // The same OpenAI-compatible code drives every provider; these labels keep
+  // developer hints accurate for whichever provider is answering.
+  const {
+    apiKey, model, baseUrl, timeoutMs, maxTokens,
+    providerLabel = 'OpenRouter',
+    keyVar = 'OPENROUTER_API_KEY',
+    keysPage = KEYS_PAGE,
+    modelVar = 'OPENROUTER_MODEL',
+  } = settings;
+  const meta = { providerLabel, keyVar, keysPage, modelVar };
 
   async function explain({ question, level, subject, searchContext }) {
     if (!apiKey) {
       throw new AppError(503, 'AI_NOT_CONFIGURED', "StudyMate's AI isn't connected yet. Please try again later.", {
-        hint: 'OPENROUTER_API_KEY is empty. Add your key to backend/.env, save the file, then restart the backend.',
+        hint: `${keyVar} is empty. Add your key to backend/.env, save the file, then restart the backend.`,
       });
     }
 
@@ -43,11 +52,11 @@ export function createOpenRouterService(settings) {
     } catch (error) {
       if (error.name === 'TimeoutError' || error.name === 'AbortError') {
         throw new AppError(504, 'AI_TIMEOUT', 'The AI took too long to answer. Please try again.', {
-          hint: `No answer from OpenRouter within ${Math.round(timeoutMs / 1000)} seconds. Free models can be slow at busy times. Try again, or choose a faster model in OPENROUTER_MODEL.`,
+          hint: `No answer from ${providerLabel} within ${Math.round(timeoutMs / 1000)} seconds. Free models can be slow at busy times. Try again, or choose a faster model.`,
         });
       }
       throw new AppError(502, 'AI_UNREACHABLE', "StudyMate couldn't reach the AI service. Please try again.", {
-        hint: `Network error while calling OpenRouter (${error.cause?.code || error.message}). Check the internet connection.`,
+        hint: `Network error while calling ${providerLabel} (${error.cause?.code || error.message}). Check the internet connection.`,
       });
     }
 
@@ -60,6 +69,7 @@ export function createOpenRouterService(settings) {
         detail: upstreamError?.message || '',
         retryAfter: response.headers.get('retry-after'),
         model,
+        ...meta,
       });
     }
 
@@ -71,7 +81,7 @@ export function createOpenRouterService(settings) {
       throw new AppError(502, 'AI_EMPTY_RESPONSE', "The AI didn't write an answer this time. Please try again.", {
         hint: ranOutOfRoom
           ? 'The model used its whole token budget before writing an answer. Raise OPENROUTER_MAX_TOKENS or choose a different model.'
-          : 'OpenRouter replied without any answer text. This happens when a model is warming up. Try again or choose a different model.',
+          : `${providerLabel} replied without any answer text. This happens when a model is warming up. Try again or choose a different model.`,
       });
     }
 
@@ -103,60 +113,61 @@ function readAnswerText(content) {
   return text.replace(/^\s*<think>[\s\S]*?<\/think>/i, '').trim();
 }
 
-// Turns an OpenRouter error into (1) a friendly message for the student and
-// (2) a precise hint for the developer.
-function explainUpstreamError({ status, detail, retryAfter, model }) {
-  const said = detail ? ` OpenRouter said: "${detail}"` : '';
+// Turns a provider error into (1) a friendly message for the student and
+// (2) a precise hint for the developer naming the actual provider.
+function explainUpstreamError({ status, detail, retryAfter, model, providerLabel = 'OpenRouter', keyVar = 'OPENROUTER_API_KEY', keysPage = KEYS_PAGE, modelVar = 'OPENROUTER_MODEL' }) {
+  const said = detail ? ` ${providerLabel} said: "${detail}"` : '';
   const modelProblem = /not a valid model|model not found|no endpoints|no allowed providers|data policy/i.test(detail);
 
   if (status === 401) {
+    const prefixNote = keyVar === 'OPENROUTER_API_KEY' ? ' It should start with "sk-or-".' : '';
     return new AppError(503, 'AI_INVALID_KEY', "StudyMate's AI isn't available right now. Please try again later.", {
-      hint: `OpenRouter rejected the API key. Check OPENROUTER_API_KEY in backend/.env: it should start with "sk-or-" and have no spaces or quotes. You can create a new key at ${KEYS_PAGE}.${said}`,
+      hint: `${providerLabel} rejected the API key. Check ${keyVar} in backend/.env for spaces or quotes.${prefixNote} You can create a new key at ${keysPage}.${said}`,
     });
   }
 
   if (status === 402) {
     return new AppError(503, 'AI_NO_CREDITS', "StudyMate's AI isn't available right now. Please try again later.", {
-      hint: `The OpenRouter account or key has no credits for the model "${model}". Use a free model such as "openrouter/free", or add credits.${said}`,
+      hint: `The ${providerLabel} account or key has no credits for the model "${model}". Use a free model, or add credits.${said}`,
     });
   }
 
   if (status === 404 || (status === 400 && modelProblem)) {
-    const privacyNote = /data policy/i.test(detail)
+    const privacyNote = providerLabel === 'OpenRouter' && /data policy/i.test(detail)
       ? ' Your OpenRouter privacy settings are blocking this model. Open https://openrouter.ai/settings/privacy and allow the endpoints this model needs, or choose another model.'
       : '';
     return new AppError(503, 'AI_MODEL_UNAVAILABLE', 'The AI model is unavailable right now. Please try again in a moment.', {
-      hint: `OpenRouter could not find or serve the model "${model}". Check OPENROUTER_MODEL in backend/.env for typos, or choose another model.${privacyNote}${said}`,
+      hint: `${providerLabel} could not find or serve the model "${model}". Check ${modelVar} in backend/.env for typos, or choose another model.${privacyNote}${said}`,
     });
   }
 
   if (status === 403) {
     return new AppError(422, 'AI_BLOCKED', 'The AI service declined to answer this question. Try rephrasing it.', {
-      hint: `OpenRouter refused the request (403): a content filter, guardrail or key permission.${said}`,
+      hint: `${providerLabel} refused the request (403): a content filter, guardrail or key permission.${said}`,
     });
   }
 
   if (status === 408 || status === 504) {
     return new AppError(504, 'AI_TIMEOUT', 'The AI took too long to answer. Please try again.', {
-      hint: `OpenRouter reported a timeout from the model "${model}".${said}`,
+      hint: `${providerLabel} reported a timeout from the model "${model}".${said}`,
     });
   }
 
   if (status === 429) {
     const seconds = Number.parseInt(retryAfter, 10);
     return new AppError(429, 'AI_RATE_LIMITED', 'StudyMate is getting a lot of questions right now. Please wait a minute and try again.', {
-      hint: `OpenRouter rate limit reached. Free models have per-minute and per-day request limits on each account.${said}`,
+      hint: `${providerLabel} rate limit reached. Free models have per-minute and per-day request limits on each account.${said}`,
       retryAfterSeconds: Number.isFinite(seconds) && seconds > 0 ? seconds : undefined,
     });
   }
 
   if (status === 502 || status === 503) {
     return new AppError(503, 'AI_MODEL_UNAVAILABLE', 'The AI model is unavailable right now. Please try again in a moment.', {
-      hint: `The model "${model}" is down or overloaded at its provider. Try again shortly, or choose another model in OPENROUTER_MODEL.${said}`,
+      hint: `The model "${model}" is down or overloaded at its provider. Try again shortly, or choose another model.${said}`,
     });
   }
 
   return new AppError(502, 'AI_ERROR', 'The AI service had a problem. Please try again.', {
-    hint: `OpenRouter returned an unexpected error (status ${status}).${said}`,
+    hint: `${providerLabel} returned an unexpected error (status ${status}).${said}`,
   });
 }

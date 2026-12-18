@@ -109,6 +109,11 @@ All backend settings live in `backend/.env` (copy `backend/.env.example` to crea
 | --- | --- | --- |
 | `OPENROUTER_API_KEY` | Your secret OpenRouter key | none (required) |
 | `OPENROUTER_MODEL` | Which AI model answers | `openrouter/free` |
+| `GEMINI_API_KEY` | Backup AI (free Google AI Studio key); joins the automatic fallback chain | none (off) |
+| `GROQ_API_KEY` | Groq free-tier key; its models appear in the picker and in the backup chain | none (off) |
+| `CLOUDFLARE_ACCOUNT_ID` + `CLOUDFLARE_API_TOKEN` | Cloudflare Workers AI (free daily Neurons); both are needed | none (off) |
+| `SAMBANOVA_API_KEY` | SambaNova free-tier key (20 requests/day/model, no payment method linked) | none (off) |
+| `SERPER_API_KEY` / `TAVILY_API_KEY` | Live web search upgrade; without either, free DuckDuckGo search is used | none (DuckDuckGo) |
 | `SUPABASE_URL` | Your Supabase project URL | none (history off) |
 | `SUPABASE_SECRET_KEY` | Your Supabase secret key (backend only) | none (history off) |
 | `PORT` | Port the backend listens on | `3001` |
@@ -154,8 +159,9 @@ Error (always the same shape):
 
 ```bash
 cd backend
-npm test          # automated tests (no key needed, nothing is charged)
-npm run check:ai  # checks your REAL OpenRouter connection (uses 1 request)
+npm test             # automated tests (no key needed, nothing is charged)
+npm run check:ai     # checks your REAL OpenRouter connection (uses 1 request)
+npm run check:providers  # checks every configured AI provider; unconfigured ones are SKIPPED with where to get a free key
 ```
 
 `npm test` starts the real backend and sends it real HTTP requests. OpenRouter and Supabase are replaced by small local stand-ins so the tests are free and repeatable. They cover validation, every AI error case, timeouts, rate limiting, CORS and the history rules.

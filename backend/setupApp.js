@@ -13,15 +13,28 @@ import { createErrorHandler, notFoundHandler } from './middleware/errorHandler.j
 // overrides ({ ai, gemini, pollinations, search, resolveModel }) lets tests
 // inject stand-in services, so the test run never touches the real web or
 // the real AI providers.
+// Display names for developer hints, so an error names the provider that
+// actually failed (the service code itself is shared by every provider).
+const PROVIDER_META = {
+  openrouter: { providerLabel: 'OpenRouter', keyVar: 'OPENROUTER_API_KEY', keysPage: 'https://openrouter.ai/settings/keys', modelVar: 'OPENROUTER_MODEL' },
+  gemini: { providerLabel: 'Google Gemini', keyVar: 'GEMINI_API_KEY', keysPage: 'https://aistudio.google.com/apikey', modelVar: 'GEMINI_MODEL' },
+  groq: { providerLabel: 'Groq', keyVar: 'GROQ_API_KEY', keysPage: 'https://console.groq.com/keys', modelVar: 'GROQ_MODEL' },
+  cloudflare: { providerLabel: 'Cloudflare Workers AI', keyVar: 'CLOUDFLARE_API_TOKEN', keysPage: 'https://dash.cloudflare.com/?to=/:account/ai', modelVar: 'CLOUDFLARE_MODEL' },
+  sambanova: { providerLabel: 'SambaNova', keyVar: 'SAMBANOVA_API_KEY', keysPage: 'https://cloud.sambanova.ai/apis', modelVar: 'SAMBANOVA_MODEL' },
+  pollinations: { providerLabel: 'Pollinations', keyVar: 'POLLINATIONS_ENABLED', keysPage: 'https://pollinations.ai', modelVar: 'POLLINATIONS_MODEL' },
+};
+
 export function setupApp(app, config, overrides = {}) {
-  const ai = overrides.ai ?? createOpenRouterService(config.openrouter);
-  // Gemini's OpenAI-compatible endpoint speaks the same API shape, so the
-  // same service code drives it with different settings.
-  const gemini = overrides.gemini ?? createOpenRouterService({
-    ...config.gemini,
+  const withMeta = (provider, settings) => ({
+    ...settings,
+    ...PROVIDER_META[provider],
     timeoutMs: config.openrouter.timeoutMs,
     maxTokens: config.openrouter.maxTokens,
   });
+  const ai = overrides.ai ?? createOpenRouterService(config.openrouter);
+  // Gemini's OpenAI-compatible endpoint speaks the same API shape, so the
+  // same service code drives it with different settings.
+  const gemini = overrides.gemini ?? createOpenRouterService(withMeta('gemini', config.gemini));
   // Pollinations anonymous tier needs no key; "anonymous" just satisfies the
   // service's key check. The legacy /openai endpoint accepts chat requests.
   // Disabled in tests (like web search) and by default (broken upstream
@@ -32,32 +45,20 @@ export function setupApp(app, config, overrides = {}) {
       isConfigured: () => false,
       getModel: () => null,
     }
-    : createOpenRouterService({
+    : createOpenRouterService(withMeta('pollinations', {
       apiKey: 'anonymous',
       model: config.pollinations.model,
       baseUrl: config.pollinations.baseUrl,
-      timeoutMs: config.openrouter.timeoutMs,
-      maxTokens: config.openrouter.maxTokens,
-    }));
+    })));
   // Extra verified-free providers (OpenAI-compatible shapes). Each is only
   // selectable when its key is configured; see docs/MODEL_CATALOGUE.md.
-  const groq = overrides.groq ?? createOpenRouterService({
-    ...config.groq,
-    timeoutMs: config.openrouter.timeoutMs,
-    maxTokens: config.openrouter.maxTokens,
-  });
-  const cloudflare = overrides.cloudflare ?? createOpenRouterService({
+  const groq = overrides.groq ?? createOpenRouterService(withMeta('groq', config.groq));
+  const cloudflare = overrides.cloudflare ?? createOpenRouterService(withMeta('cloudflare', {
     apiKey: config.cloudflare.apiToken,
     model: config.cloudflare.model,
     baseUrl: `https://api.cloudflare.com/client/v4/accounts/${config.cloudflare.accountId}/ai/v1`,
-    timeoutMs: config.openrouter.timeoutMs,
-    maxTokens: config.openrouter.maxTokens,
-  });
-  const sambanova = overrides.sambanova ?? createOpenRouterService({
-    ...config.sambanova,
-    timeoutMs: config.openrouter.timeoutMs,
-    maxTokens: config.openrouter.maxTokens,
-  });
+  }));
+  const sambanova = overrides.sambanova ?? createOpenRouterService(withMeta('sambanova', config.sambanova));
   const history = createHistoryService(config.supabase);
   const search = overrides.search ?? createSearchService(config.search);
   const auth = overrides.auth ?? createAuthService(config.supabase);
@@ -78,30 +79,22 @@ export function setupApp(app, config, overrides = {}) {
     } else if (provider === 'gemini' && config.gemini.apiKey) {
       service = model === config.gemini.model
         ? gemini
-        : createOpenRouterService({
-          ...config.gemini,
-          model,
-          timeoutMs: config.openrouter.timeoutMs,
-          maxTokens: config.openrouter.maxTokens,
-        });
+        : createOpenRouterService({ ...withMeta('gemini', config.gemini), model });
     } else if (provider === 'groq' && config.groq.apiKey) {
       service = model === config.groq.model
         ? groq
-        : createOpenRouterService({ ...config.groq, model, timeoutMs: config.openrouter.timeoutMs, maxTokens: config.openrouter.maxTokens });
+        : createOpenRouterService({ ...withMeta('groq', config.groq), model });
     } else if (provider === 'cloudflare' && config.cloudflare.apiToken && config.cloudflare.accountId) {
       service = model === config.cloudflare.model
         ? cloudflare
-        : createOpenRouterService({
+        : createOpenRouterService({ ...withMeta('cloudflare', {
           apiKey: config.cloudflare.apiToken,
-          model,
           baseUrl: `https://api.cloudflare.com/client/v4/accounts/${config.cloudflare.accountId}/ai/v1`,
-          timeoutMs: config.openrouter.timeoutMs,
-          maxTokens: config.openrouter.maxTokens,
-        });
+        }), model });
     } else if (provider === 'sambanova' && config.sambanova.apiKey) {
       service = model === config.sambanova.model
         ? sambanova
-        : createOpenRouterService({ ...config.sambanova, model, timeoutMs: config.openrouter.timeoutMs, maxTokens: config.openrouter.maxTokens });
+        : createOpenRouterService({ ...withMeta('sambanova', config.sambanova), model });
     }
     if (service) modelServiceCache.set(cacheKey, service);
     return service;
