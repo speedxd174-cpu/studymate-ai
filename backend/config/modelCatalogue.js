@@ -7,6 +7,7 @@
 
 const OPENROUTER_FREE_QUOTA = 'Free — account free daily limit applies';
 const GEMINI_FREE_QUOTA = 'Free tier — Google daily limits apply';
+const CEREBRAS_TRIAL_QUOTA = 'Trial only: $5 credits expire after 30 days (payment method required)';
 
 export const MODEL_CATALOGUE = [
   { provider: 'openrouter', id: 'openrouter/free', label: 'Free Models Router (auto-picks a free model)', quotaNote: OPENROUTER_FREE_QUOTA },
@@ -32,6 +33,9 @@ export const MODEL_CATALOGUE = [
   { provider: 'cloudflare', id: '@cf/deepseek-ai/deepseek-r1-distill-qwen-32b', label: 'DeepSeek R1 Distill Qwen 32B (Cloudflare)', quotaNote: 'Free: 10,000 Neurons/day shared allocation' },
   { provider: 'sambanova', id: 'gpt-oss-120b', label: 'GPT-OSS 120B (SambaNova)', quotaNote: 'Free tier: 20 requests/day' },
   { provider: 'sambanova', id: 'gemma-4-31B-it', label: 'Gemma 4 31B (SambaNova)', quotaNote: 'Free tier: 20 requests/day' },
+  { provider: 'cerebras', id: 'qwen-3.8-27b', label: 'Qwen 3.8 27B (Cerebras)', quotaNote: CEREBRAS_TRIAL_QUOTA },
+  { provider: 'cerebras', id: 'gpt-oss-120b', label: 'GPT-OSS 120B (Cerebras)', quotaNote: CEREBRAS_TRIAL_QUOTA },
+  { provider: 'cerebras', id: 'inkling-2-small', label: 'Inkling 2 Small (Cerebras, evaluation)', quotaNote: CEREBRAS_TRIAL_QUOTA },
 ];
 
 export function findCatalogueModel(provider, id) {
@@ -47,6 +51,7 @@ export function listSelectableModels(config) {
     if (m.provider === 'groq') return Boolean(config.groq?.apiKey);
     if (m.provider === 'cloudflare') return Boolean(config.cloudflare?.apiToken && config.cloudflare?.accountId);
     if (m.provider === 'sambanova') return Boolean(config.sambanova?.apiKey);
+    if (m.provider === 'cerebras') return Boolean(config.cerebras?.apiKey);
     return false;
   });
 }

@@ -113,6 +113,7 @@ All backend settings live in `backend/.env` (copy `backend/.env.example` to crea
 | `GROQ_API_KEY` | Groq free-tier key; its models appear in the picker and in the backup chain | none (off) |
 | `CLOUDFLARE_ACCOUNT_ID` + `CLOUDFLARE_API_TOKEN` | Cloudflare Workers AI (free daily Neurons); both are needed | none (off) |
 | `SAMBANOVA_API_KEY` | SambaNova free-tier key (20 requests/day/model, no payment method linked) | none (off) |
+| `CEREBRAS_API_KEY` | Cerebras key — $5 trial credits for 30 days after adding a payment method, then pay-as-you-go | none (off) |
 | `SERPER_API_KEY` / `TAVILY_API_KEY` | Live web search upgrade; without either, free DuckDuckGo search is used | none (DuckDuckGo) |
 | `SUPABASE_URL` | Your Supabase project URL | none (history off) |
 | `SUPABASE_SECRET_KEY` | Your Supabase secret key (backend only) | none (history off) |

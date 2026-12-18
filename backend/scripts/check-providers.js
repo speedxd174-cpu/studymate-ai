@@ -68,6 +68,14 @@ const providers = [
     keysPage: 'https://cloud.sambanova.ai/apis',
     keyHint: 'SAMBANOVA_API_KEY',
   },
+  {
+    name: 'Cerebras',
+    configured: Boolean(config.cerebras.apiKey),
+    model: config.cerebras.model,
+    service: () => createOpenRouterService({ ...config.cerebras, timeoutMs, maxTokens, providerLabel: 'Cerebras', keyVar: 'CEREBRAS_API_KEY', keysPage: 'https://cloud.cerebras.ai', modelVar: 'CEREBRAS_MODEL' }),
+    keysPage: 'https://cloud.cerebras.ai',
+    keyHint: 'CEREBRAS_API_KEY',
+  },
 ];
 
 let failures = 0;

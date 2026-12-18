@@ -723,12 +723,13 @@ describe('Subject selection', () => {
 });
 
 describe('Extra providers in the model list', () => {
-  test('Groq, Cloudflare and SambaNova models appear when their keys are set', async () => {
+  test('Groq, Cloudflare, SambaNova and Cerebras models appear when their keys are set', async () => {
     const baseUrl = await startBackend({
       GROQ_API_KEY: 'test-groq-key',
       CLOUDFLARE_API_TOKEN: 'test-cf-token',
       CLOUDFLARE_ACCOUNT_ID: 'account-123',
       SAMBANOVA_API_KEY: 'test-samba-key',
+      CEREBRAS_API_KEY: 'test-cerebras-key',
     });
     const response = await fetch(`${baseUrl}/api/models`);
     const data = await response.json();
@@ -736,6 +737,7 @@ describe('Extra providers in the model list', () => {
     assert.ok(ids.includes('groq:openai/gpt-oss-20b'));
     assert.ok(ids.includes('cloudflare:@cf/meta/llama-3.3-70b-instruct-fp8-fast'));
     assert.ok(ids.includes('sambanova:gpt-oss-120b'));
+    assert.ok(ids.includes('cerebras:qwen-3.8-27b'));
   });
 });
 

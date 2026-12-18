@@ -17,11 +17,11 @@ import { createAskLimiter, createGeneralLimiter } from '../middleware/rateLimite
 import { readClientId, requireClientId } from '../middleware/clientId.js';
 import { createOptionalAuth } from '../middleware/optionalAuth.js';
 
-export function createApiRoutes({ config, ai, history, search, gemini, groq, cloudflare, sambanova, pollinations, resolveModel, auth }) {
+export function createApiRoutes({ config, ai, history, search, gemini, groq, cloudflare, sambanova, cerebras, pollinations, resolveModel, auth }) {
   const router = Router();
 
   const ask = createAskController({ ai, history, search, gemini, groq, pollinations, resolveModel });
-  const health = createHealthController({ config, ai, history, gemini, groq, cloudflare, sambanova, pollinations });
+  const health = createHealthController({ config, ai, history, gemini, groq, cloudflare, sambanova, cerebras, pollinations });
   const models = createModelsController({ config });
   const historyController = createHistoryController({ history });
 

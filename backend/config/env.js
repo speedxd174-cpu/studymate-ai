@@ -112,6 +112,15 @@ export function loadConfig(env = process.env) {
       baseUrl: readText(env.SAMBANOVA_BASE_URL, 'https://api.sambanova.ai/v1').replace(/\/+$/, ''),
     },
 
+    // Cerebras: $5 free-trial credits for 30 days after adding a verified
+    // payment method (no recurring free tier; access pauses when the trial
+    // credit expires or runs out). Key at https://cloud.cerebras.ai
+    cerebras: {
+      apiKey: readText(env.CEREBRAS_API_KEY),
+      model: readText(env.CEREBRAS_MODEL, 'qwen-3.8-27b'),
+      baseUrl: readText(env.CEREBRAS_BASE_URL, 'https://api.cerebras.ai/v1').replace(/\/+$/, ''),
+    },
+
     // Last-resort AI (Pollinations anonymous tier): free, no API key or
     // signup needed, but its anonymous model alias is currently broken
     // upstream (verified Dec 2026), so it stays OFF until POLLINATIONS_ENABLED=true

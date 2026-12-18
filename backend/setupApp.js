@@ -21,6 +21,7 @@ const PROVIDER_META = {
   groq: { providerLabel: 'Groq', keyVar: 'GROQ_API_KEY', keysPage: 'https://console.groq.com/keys', modelVar: 'GROQ_MODEL' },
   cloudflare: { providerLabel: 'Cloudflare Workers AI', keyVar: 'CLOUDFLARE_API_TOKEN', keysPage: 'https://dash.cloudflare.com/?to=/:account/ai', modelVar: 'CLOUDFLARE_MODEL' },
   sambanova: { providerLabel: 'SambaNova', keyVar: 'SAMBANOVA_API_KEY', keysPage: 'https://cloud.sambanova.ai/apis', modelVar: 'SAMBANOVA_MODEL' },
+  cerebras: { providerLabel: 'Cerebras', keyVar: 'CEREBRAS_API_KEY', keysPage: 'https://cloud.cerebras.ai', modelVar: 'CEREBRAS_MODEL' },
   pollinations: { providerLabel: 'Pollinations', keyVar: 'POLLINATIONS_ENABLED', keysPage: 'https://pollinations.ai', modelVar: 'POLLINATIONS_MODEL' },
 };
 
@@ -59,6 +60,7 @@ export function setupApp(app, config, overrides = {}) {
     baseUrl: `https://api.cloudflare.com/client/v4/accounts/${config.cloudflare.accountId}/ai/v1`,
   }));
   const sambanova = overrides.sambanova ?? createOpenRouterService(withMeta('sambanova', config.sambanova));
+  const cerebras = overrides.cerebras ?? createOpenRouterService(withMeta('cerebras', config.cerebras));
   const history = createHistoryService(config.supabase);
   const search = overrides.search ?? createSearchService(config.search);
   const auth = overrides.auth ?? createAuthService(config.supabase);
@@ -95,6 +97,10 @@ export function setupApp(app, config, overrides = {}) {
       service = model === config.sambanova.model
         ? sambanova
         : createOpenRouterService({ ...withMeta('sambanova', config.sambanova), model });
+    } else if (provider === 'cerebras' && config.cerebras.apiKey) {
+      service = model === config.cerebras.model
+        ? cerebras
+        : createOpenRouterService({ ...withMeta('cerebras', config.cerebras), model });
     }
     if (service) modelServiceCache.set(cacheKey, service);
     return service;
@@ -124,7 +130,7 @@ export function setupApp(app, config, overrides = {}) {
     res.json({ ok: true, message: 'StudyMate AI backend is running. Try GET /api/health.' });
   });
 
-  app.use('/api', createApiRoutes({ config, ai, history, search, gemini, groq, cloudflare, sambanova, pollinations, resolveModel, auth }));
+  app.use('/api', createApiRoutes({ config, ai, history, search, gemini, groq, cloudflare, sambanova, cerebras, pollinations, resolveModel, auth }));
 
   app.use(notFoundHandler);
   app.use(createErrorHandler(config));
