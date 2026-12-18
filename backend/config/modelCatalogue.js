@@ -8,6 +8,7 @@
 const OPENROUTER_FREE_QUOTA = 'Free — account free daily limit applies';
 const GEMINI_FREE_QUOTA = 'Free tier — Google daily limits apply';
 const CEREBRAS_TRIAL_QUOTA = 'Trial only: $5 credits expire after 30 days (payment method required)';
+const edenQuota = (input, output) => `Eden credits: $${input} in / $${output} out per 1M tokens`; // provider pricing, 0% markup
 
 export const MODEL_CATALOGUE = [
   { provider: 'openrouter', id: 'openrouter/free', label: 'Free Models Router (auto-picks a free model)', quotaNote: OPENROUTER_FREE_QUOTA },
@@ -36,6 +37,10 @@ export const MODEL_CATALOGUE = [
   { provider: 'cerebras', id: 'qwen-3.8-27b', label: 'Qwen 3.8 27B (Cerebras)', quotaNote: CEREBRAS_TRIAL_QUOTA },
   { provider: 'cerebras', id: 'gpt-oss-120b', label: 'GPT-OSS 120B (Cerebras)', quotaNote: CEREBRAS_TRIAL_QUOTA },
   { provider: 'cerebras', id: 'inkling-2-small', label: 'Inkling 2 Small (Cerebras, evaluation)', quotaNote: CEREBRAS_TRIAL_QUOTA },
+  { provider: 'edenai', id: 'flexai/gemma-4-31b-it', label: 'Gemma 4 31B (Eden AI)', quotaNote: edenQuota('0.10', '0.34') },
+  { provider: 'edenai', id: 'openai/gpt-4o-mini', label: 'GPT-4o Mini (Eden AI)', quotaNote: edenQuota('0.15', '0.60') },
+  { provider: 'edenai', id: 'mistral/mistral-small-latest', label: 'Mistral Small Latest (Eden AI)', quotaNote: edenQuota('0.15', '0.60') },
+  { provider: 'edenai', id: 'google/gemini-flash-latest', label: 'Gemini Flash Latest (Eden AI)', quotaNote: edenQuota('1.50', '7.50') },
 ];
 
 export function findCatalogueModel(provider, id) {
@@ -52,6 +57,7 @@ export function listSelectableModels(config) {
     if (m.provider === 'cloudflare') return Boolean(config.cloudflare?.apiToken && config.cloudflare?.accountId);
     if (m.provider === 'sambanova') return Boolean(config.sambanova?.apiKey);
     if (m.provider === 'cerebras') return Boolean(config.cerebras?.apiKey);
+    if (m.provider === 'edenai') return Boolean(config.edenai?.apiKey);
     return false;
   });
 }

@@ -76,6 +76,14 @@ const providers = [
     keysPage: 'https://cloud.cerebras.ai',
     keyHint: 'CEREBRAS_API_KEY',
   },
+  {
+    name: 'Eden AI',
+    configured: Boolean(config.edenai.apiKey),
+    model: config.edenai.model,
+    service: () => createOpenRouterService({ ...config.edenai, timeoutMs, maxTokens, providerLabel: 'Eden AI', keyVar: 'EDENAI_API_KEY', keysPage: 'https://app.edenai.run/settings/api-keys', modelVar: 'EDENAI_MODEL' }),
+    keysPage: 'https://app.edenai.run/settings/api-keys',
+    keyHint: 'EDENAI_API_KEY',
+  },
 ];
 
 let failures = 0;

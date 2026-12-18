@@ -2,7 +2,7 @@
 // A quick way to check that the backend is running and what is switched on.
 // It reports only yes/no facts. It never reveals a key.
 
-export function createHealthController({ config, ai, history, gemini, groq, cloudflare, sambanova, cerebras, pollinations }) {
+export function createHealthController({ config, ai, history, gemini, groq, cloudflare, sambanova, cerebras, edenai, pollinations }) {
   return function health(req, res) {
     res.json({
       ok: true,
@@ -40,6 +40,10 @@ export function createHealthController({ config, ai, history, gemini, groq, clou
       cerebras: {
         configured: cerebras?.isConfigured() ?? false,
         model: cerebras?.getModel() ?? null,
+      },
+      edenai: {
+        configured: edenai?.isConfigured() ?? false,
+        model: edenai?.getModel() ?? null,
       },
       pollinations: {
         configured: pollinations?.isConfigured() ?? false,

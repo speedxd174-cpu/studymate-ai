@@ -121,6 +121,15 @@ export function loadConfig(env = process.env) {
       baseUrl: readText(env.CEREBRAS_BASE_URL, 'https://api.cerebras.ai/v1').replace(/\/+$/, ''),
     },
 
+    // Eden AI: OpenAI-compatible gateway to 1000+ models (provider pricing,
+    // 0% markup). Production keys need prepaid credits on the Eden account.
+    // Key at https://app.edenai.run/settings/api-keys
+    edenai: {
+      apiKey: readText(env.EDENAI_API_KEY),
+      model: readText(env.EDENAI_MODEL, 'flexai/gemma-4-31b-it'),
+      baseUrl: readText(env.EDENAI_BASE_URL, 'https://api.edenai.run/v3').replace(/\/+$/, ''),
+    },
+
     // Last-resort AI (Pollinations anonymous tier): free, no API key or
     // signup needed, but its anonymous model alias is currently broken
     // upstream (verified Dec 2026), so it stays OFF until POLLINATIONS_ENABLED=true
