@@ -685,6 +685,22 @@ describe('Model selection', () => {
     assert.equal(data.answer, '# Chosen answer');
     assert.equal(data.model, 'z-ai/glm-5.3:free');
   });
+
+  test('a Cloudflare model ID starting with @ passes validation', async () => {
+    const chosen = {
+      explain: async () => ({ answer: '# Cloudflare answer', model: '@cf/meta/llama-3.3-70b-instruct-fp8-fast', truncated: false }),
+      isConfigured: () => true,
+      getModel: () => '@cf/meta/llama-3.3-70b-instruct-fp8-fast',
+    };
+    const baseUrl = await startBackendWithProviders({ resolveModel: () => chosen });
+
+    const response = await ask(baseUrl, { question: 'What is gravity?', provider: 'cloudflare', model: '@cf/meta/llama-3.3-70b-instruct-fp8-fast' });
+    const data = await response.json();
+
+    assert.equal(response.status, 200);
+    assert.equal(data.answer, '# Cloudflare answer');
+    assert.equal(data.provider, 'cloudflare');
+  });
 });
 
 describe('Subject selection', () => {

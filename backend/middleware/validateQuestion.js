@@ -13,7 +13,8 @@ function readSelectionField(value) {
     throw new AppError(400, 'INVALID_MODEL_SELECTION', 'AI provider and model must be text.');
   }
   const trimmed = value.trim();
-  if (trimmed.length > 100 || !/^[A-Za-z0-9][A-Za-z0-9._\-/:@~]*$/.test(trimmed)) {
+  // Cloudflare model IDs start with "@cf/", so allow a leading "@" too.
+  if (trimmed.length > 100 || !/^[A-Za-z0-9@][A-Za-z0-9._\-/:@~]*$/.test(trimmed)) {
     throw new AppError(400, 'INVALID_MODEL_SELECTION', 'AI provider and model must be text.');
   }
   return trimmed;
