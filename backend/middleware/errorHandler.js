@@ -2,7 +2,7 @@
 //
 //   { "ok": false, "error": { "code": "...", "message": "..." } }
 //
-// The message is always safe to show to a student. Technical details are
+// The message is always safe to show to a shopper. Technical details are
 // printed in the backend terminal, never sent to visitors in production.
 
 import { AppError } from '../utils/AppError.js';

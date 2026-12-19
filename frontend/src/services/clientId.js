@@ -1,8 +1,8 @@
-// A random, anonymous ID for this browser. It lets StudyMate show "your"
-// history without asking anyone to create an account. It contains no personal
-// information: it is just a random number.
+// A random, anonymous ID for this browser. It lets ShopMate show "your"
+// history and price tracker without asking anyone to create an account. It
+// contains no personal information: it is just a random number.
 
-const STORAGE_KEY = 'studymate.clientId';
+const STORAGE_KEY = 'shopmate.clientId';
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 let cachedId = null;

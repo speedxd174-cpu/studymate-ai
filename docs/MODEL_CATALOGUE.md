@@ -121,14 +121,15 @@ never trained on. Coding-focused model; signup via Google or email link.
 
 ## Privacy rules enforced by this codebase
 
-- Only the student's question, level, optional provider/model choice and
+- Only the shopper's request (or pasted listing details), country, currency,
+  budget, optional provider/model choice, facts read from a listing page and
   public web-search snippets are sent to AI/search providers. No names,
   emails, passwords, tokens, IP addresses or database records are sent.
-- Strict selection: when a student picks a specific model, that exact model
-  is used; on failure the student gets a clear error and can pick another —
+- Strict selection: when a shopper picks a specific model, that exact model
+  is used; on failure the shopper gets a clear error and can pick another —
   the request is **never silently sent to a different provider**. The
   automatic backup chain only applies to "Auto" mode.
 - API keys live only in server environment variables (Vercel), never in
   frontend code or Git.
-- History rows are visible only to the browser that created them
+- History and price-tracker rows are visible only to the owner that created them
   (`client_id` filter + Supabase Row Level Security with no public policies).

@@ -1,5 +1,5 @@
-// Optional login: if the student sent a Supabase access token, verify it
-// and use their account ID as the history owner. Guests are unaffected.
+// Optional login: if the shopper sent a Supabase access token, verify it
+// and use their account ID as the owner of their history and price tracker. Guests are unaffected.
 // Sets req.userId and req.effectiveClientId (user ID wins over browser ID).
 // Never fails the request — an invalid/expired token just means "guest".
 

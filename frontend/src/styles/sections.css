@@ -1,5 +1,5 @@
 /* ==========================================================================
-   Home page sections: How it works, Features, Why, Example questions, About
+   Home page sections: How it works, What it does, Why trust it, Examples, About
    ========================================================================== */
 
 /* ---- How it works: a real sequence, so the steps are numbered ----------- */
@@ -8,35 +8,26 @@
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: clamp(1.5rem, 3vw, 3rem);
-  margin-top: clamp(2rem, 4vw, 3rem);
+  margin-top: clamp(1.75rem, 4vw, 2.75rem);
   list-style: none;
 }
 
 .steps__item {
-  padding-top: 1.25rem;
-  border-top: 3px solid var(--step-color);
+  padding-top: 1.125rem;
+  border-top: 1.5px solid var(--ink);
 }
-
-/* The colours travel from blue to violet, like the thread in the hero. */
-.steps__item:nth-child(1) { --step-color: #3b8cf2; }
-.steps__item:nth-child(2) { --step-color: #5167ec; }
-.steps__item:nth-child(3) { --step-color: #6842e6; }
 
 .steps__number {
   display: block;
-  margin-bottom: 0.75rem;
-  color: var(--step-color);
-  font-family: var(--font-display);
-  font-size: 3.5rem;
-  font-weight: 700;
-  line-height: 1;
-  letter-spacing: -0.04em;
+  margin-bottom: 0.625rem;
+  font-stretch: 70%;
+  font-size: 3.815rem;
+  font-weight: 850;
+  line-height: 0.9;
 }
 
 .steps__item h3 {
-  font-size: 1.3125rem;
-  font-weight: 650;
-  letter-spacing: -0.01em;
+  font-size: 1.4375rem;
 }
 
 .steps__item p {
@@ -51,73 +42,63 @@
 
   .steps__item {
     display: grid;
-    grid-template-columns: 3.25rem 1fr;
+    grid-template-columns: 3rem 1fr;
     column-gap: 0.75rem;
   }
 
   .steps__number {
     grid-row: span 2;
     margin: 0;
-    font-size: 2.75rem;
+    font-size: 3.052rem;
   }
 }
 
-/* ---- Features ---------------------------------------------------------- */
+/* ---- What it does: a spec sheet ------------------------------------------ */
 
-.features {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: clamp(0.875rem, 2vw, 1.25rem);
+.specs {
+  border-top: 1.5px solid var(--ink);
   list-style: none;
 }
 
-.feature {
-  padding: clamp(1.25rem, 2.5vw, 1.75rem);
-  border-radius: var(--radius-m);
-  background: #fff;
-  box-shadow: 0 1px 2px rgba(26, 24, 56, 0.04), 0 12px 28px -18px rgba(104, 66, 230, 0.3);
-}
-
-.feature__icon {
+.specs__row {
   display: grid;
-  place-items: center;
-  width: 44px;
-  height: 44px;
-  margin-bottom: 1rem;
-  border-radius: 12px;
-  background: var(--violet-tint);
-  color: var(--violet-deep);
+  grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.3fr) auto;
+  align-items: center;
+  gap: 0.75rem 2rem;
+  padding-block: 1.25rem;
+  border-bottom: 1px solid var(--line-strong);
 }
 
-.feature:nth-child(even) .feature__icon {
-  background: var(--blue-tint);
-  color: var(--blue);
+.specs__name {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  font-size: 1.3125rem;
 }
 
-.feature h3 {
-  font-size: 1.1875rem;
-  font-weight: 650;
-  letter-spacing: -0.01em;
-}
-
-.feature p {
-  margin-top: 0.375rem;
+.specs__text {
   color: var(--ink-soft);
 }
 
+.specs__row .btn {
+  justify-self: end;
+  min-width: 13.5rem;
+}
+
 @media (max-width: 900px) {
-  .features {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-
-@media (max-width: 560px) {
-  .features {
+  .specs__row {
     grid-template-columns: 1fr;
+    gap: 0.5rem;
+  }
+
+  .specs__row .btn {
+    justify-self: start;
+    min-width: 0;
+    margin-top: 0.375rem;
   }
 }
 
-/* ---- Why StudyMate AI? ------------------------------------------------- */
+/* ---- Why trust it? ------------------------------------------------------- */
 
 .why {
   display: grid;
@@ -127,18 +108,17 @@
 }
 
 .why__statement {
+  max-width: 22ch;
   margin-top: 1rem;
-  color: var(--violet-deep);
-  font-family: var(--font-display);
-  font-size: clamp(1.375rem, 2.6vw, 1.75rem);
-  font-weight: 600;
-  line-height: 1.2;
-  letter-spacing: -0.015em;
+  font-stretch: var(--narrow);
+  font-size: clamp(1.4375rem, 2.6vw, 1.75rem);
+  font-weight: 650;
+  line-height: 1.15;
 }
 
 .why__item {
-  padding-block: 1.25rem;
-  border-top: 1px solid var(--line);
+  padding-block: 1.125rem;
+  border-top: 1px solid var(--line-strong);
 }
 
 .why__item:first-child {
@@ -147,10 +127,9 @@
 }
 
 .why__item dt {
-  font-family: var(--font-display);
-  font-size: 1.1875rem;
-  font-weight: 650;
-  letter-spacing: -0.01em;
+  font-stretch: var(--narrow);
+  font-size: 1.3125rem;
+  font-weight: 750;
 }
 
 .why__item dd {
@@ -164,27 +143,28 @@
   }
 }
 
-/* ---- Example questions ------------------------------------------------- */
+/* ---- Examples ------------------------------------------------------------ */
 
-.subjects {
+.examples {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: clamp(1.25rem, 2.5vw, 2rem);
 }
 
-.subject h3 {
+.examples__group h3 {
   margin-bottom: 0.75rem;
-  font-size: 1.1875rem;
-  font-weight: 650;
+  padding-bottom: 0.5rem;
+  border-bottom: 1.5px solid var(--ink);
+  font-size: 1.3125rem;
 }
 
-.subject ul {
+.examples__group ul {
   display: grid;
   gap: 0.5rem;
   list-style: none;
 }
 
-.subject__question {
+.examples__request {
   display: block;
   width: 100%;
   padding: 0.75rem 0.875rem;
@@ -196,33 +176,33 @@
   line-height: 1.4;
   text-align: left;
   cursor: pointer;
-  transition: border-color 0.15s, color 0.15s, box-shadow 0.15s;
+  transition: border-color 0.15s, color 0.15s, background-color 0.15s;
 }
 
-.subject__question:hover:not(:disabled) {
-  border-color: var(--violet);
-  color: var(--violet-deep);
-  box-shadow: 0 8px 20px -14px rgba(104, 66, 230, 0.6);
+.examples__request:hover:not(:disabled) {
+  border-color: var(--ink);
+  background: var(--mark-soft);
+  color: var(--ink);
 }
 
-.subject__question:disabled {
-  opacity: 0.55;
+.examples__request:disabled {
+  opacity: 0.5;
   cursor: not-allowed;
 }
 
 @media (max-width: 960px) {
-  .subjects {
+  .examples {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 
 @media (max-width: 520px) {
-  .subjects {
+  .examples {
     grid-template-columns: 1fr;
   }
 }
 
-/* ---- About ------------------------------------------------------------- */
+/* ---- About --------------------------------------------------------------- */
 
 .about {
   display: grid;
@@ -243,14 +223,8 @@
   gap: 1.5rem;
 }
 
-.about__facts > div {
-  padding-left: 1.25rem;
-  border-left: 3px solid var(--violet-tint);
-}
-
 .about__facts h3 {
-  font-size: 1.125rem;
-  font-weight: 650;
+  font-size: 1.3125rem;
 }
 
 .about__facts p {

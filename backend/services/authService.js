@@ -1,8 +1,8 @@
 // Verifies Supabase Auth access tokens on the server.
-// Students may log in with email + password (Supabase Auth email only — no
+// Shoppers may log in with email + password (Supabase Auth email only — no
 // OAuth profile access). Guests keep working with their anonymous browser
-// ID. A verified user ID replaces the browser ID as the history owner, so
-// history follows the student across devices. Never throws.
+// ID. A verified user ID replaces the browser ID as the owner, so history
+// and the price tracker follow the shopper across devices. Never throws.
 
 import { createClient } from '@supabase/supabase-js';
 

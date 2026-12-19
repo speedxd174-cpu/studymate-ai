@@ -1,15 +1,17 @@
+import { BRAND } from '../config/brand.js';
+
 const STEPS = [
   {
-    title: 'Ask your question',
-    text: 'Type anything from class, homework or your own curiosity. A full sentence works best.',
+    title: 'Say what you need',
+    text: 'Describe it the way you would to a friend: what it is for, your budget, your country. Or name products to compare, or paste a listing.',
   },
   {
-    title: 'StudyMate works it out',
-    text: 'Your question goes to an AI model that has been told to teach in plain language.',
+    title: `${BRAND.short} does the legwork`,
+    text: 'It searches the web for current prices, specs and reviews, then hands them to an AI model that has been told to work for the shopper, not the shop.',
   },
   {
-    title: 'Read a clear explanation',
-    text: 'You get the idea in simple words, the key points, a real-life example and a short summary.',
+    title: 'Read the reasons, then decide',
+    text: 'You get a short verdict, a comparison table, the trade-offs, what to watch out for, and numbered links to every source so you can check it yourself.',
   },
 ];
 

@@ -1,5 +1,5 @@
 // Verified model catalogue (evidence: docs/MODEL_CATALOGUE.md).
-// Only models listed here can be selected by students, and only when their
+// Only models listed here can be selected by shoppers, and only when their
 // provider has a configured API key. Models from the research list that
 // could not be verified live on 2026-12-17 are deliberately excluded
 // (e.g. meta/muse-ember-1.1:free, recursive/flint-latest:free and
@@ -48,7 +48,7 @@ export function findCatalogueModel(provider, id) {
 }
 
 // A model is selectable only when its provider has a key configured.
-// This is what /api/models returns and what the student picker shows.
+// This is what /api/models returns and what the model picker shows.
 export function listSelectableModels(config) {
   return MODEL_CATALOGUE.filter((m) => {
     if (m.provider === 'openrouter') return Boolean(config.openrouter?.apiKey);

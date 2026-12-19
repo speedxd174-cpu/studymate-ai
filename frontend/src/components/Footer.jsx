@@ -1,13 +1,15 @@
 import Logo from './Logo.jsx';
+import { BRAND } from '../config/brand.js';
 
 const LINKS = [
-  { target: 'top', label: 'Home' },
-  { target: 'how-it-works', label: 'How it works' },
-  { target: 'features', label: 'Features' },
-  { target: 'examples', label: 'Example questions' },
-  { target: 'about', label: 'About' },
-  { target: 'history', label: 'History' },
-  { target: 'privacy', label: 'Privacy' },
+  { target: 'top', label: 'Research', href: '#/' },
+  { target: 'tracker', label: 'Price tracker', href: '#/tracker' },
+  { target: 'history', label: 'History', href: '#/history' },
+  { target: 'how-it-works', label: 'How it works', href: '#/' },
+  { target: 'what-it-does', label: 'What it does', href: '#/' },
+  { target: 'examples', label: 'Examples', href: '#/' },
+  { target: 'about', label: 'About', href: '#/' },
+  { target: 'privacy', label: 'Privacy', href: '#/privacy' },
 ];
 
 export default function Footer({ onNavigate }) {
@@ -22,15 +24,15 @@ export default function Footer({ onNavigate }) {
         <div className="footer__brand">
           <p className="footer__logo">
             <Logo size={28} />
-            StudyMate AI
+            {BRAND.name}
           </p>
-          <p>Ask difficult questions. Get simple explanations.</p>
+          <p>{BRAND.tagline}</p>
         </div>
         <nav aria-label="Footer">
           <ul className="footer__links">
             {LINKS.map((link) => (
               <li key={link.target}>
-                <a href={link.target === 'history' ? '#/history' : link.target === 'privacy' ? '#/privacy' : '#/'} onClick={go(link.target)}>
+                <a href={link.href} onClick={go(link.target)}>
                   {link.label}
                 </a>
               </li>
@@ -40,10 +42,10 @@ export default function Footer({ onNavigate }) {
       </div>
       <div className="container footer__legal">
         <p>
-          Explanations are written by AI and can contain mistakes. Check important facts with your textbook or
-          teacher.
+          Reports are written by AI from live web results and can contain mistakes. Prices change: confirm the price,
+          the seller and the return terms on the store's own page before you pay.
         </p>
-        <p>© {new Date().getFullYear()} StudyMate AI</p>
+        <p>© {new Date().getFullYear()} {BRAND.name}</p>
       </div>
     </footer>
   );

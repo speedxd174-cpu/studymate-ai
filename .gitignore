@@ -17,3 +17,6 @@ dist/
 
 .vercel
 .env*
+
+# The settings templates are safe to share (they hold no values).
+!.env.example

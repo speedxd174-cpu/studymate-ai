@@ -1,16 +1,19 @@
 {
-  "name": "studymate-ai",
-  "version": "1.0.0",
-  "description": "StudyMate AI: React/Vite frontend (frontend/) + Express backend (backend/), deployed as one Vercel project.",
+  "name": "shopmate-ai",
+  "version": "2.0.0",
+  "description": "ShopMate AI, an AI shopping researcher: React/Vite frontend (frontend/) + Express backend (backend/), deployed as one Vercel project.",
   "private": true,
   "type": "module",
   "engines": {
     "node": ">=20"
   },
   "scripts": {
+    "start": "node start.mjs",
     "dev:frontend": "npm --prefix frontend run dev",
     "dev:backend": "npm --prefix backend run dev",
     "build": "npm --prefix frontend run build",
-    "test:backend": "npm --prefix backend test"
+    "test": "npm --prefix backend test && npm --prefix frontend test",
+    "test:backend": "npm --prefix backend test",
+    "test:frontend": "npm --prefix frontend test"
   }
 }

@@ -1,22 +1,22 @@
 import Hero from '../components/Hero.jsx';
-import AnswerPanel from '../components/AnswerPanel.jsx';
+import ReportPanel from '../components/ReportPanel.jsx';
 import HowItWorks from '../components/HowItWorks.jsx';
-import Features from '../components/Features.jsx';
-import WhyStudyMate from '../components/WhyStudyMate.jsx';
-import ExampleQuestions from '../components/ExampleQuestions.jsx';
+import Capabilities from '../components/Capabilities.jsx';
+import WhyShopMate from '../components/WhyShopMate.jsx';
+import Examples from '../components/Examples.jsx';
 import About from '../components/About.jsx';
 
-export default function HomePage({ formProps, ask, onExample, onRetry, onNewQuestion, notify, answerRef }) {
-  const loading = ask.status === 'loading';
+export default function HomePage({ formProps, run, onExample, onStart, onNavigate, onRetry, onNewRequest, onTrack, notify, reportRef }) {
+  const loading = run.status === 'loading';
 
   return (
     <>
       <Hero formProps={formProps} onExample={onExample} loading={loading} />
-      <AnswerPanel ask={ask} onRetry={onRetry} onNewQuestion={onNewQuestion} notify={notify} panelRef={answerRef} />
+      <ReportPanel run={run} onRetry={onRetry} onNewRequest={onNewRequest} onTrack={onTrack} notify={notify} panelRef={reportRef} />
       <HowItWorks />
-      <Features />
-      <WhyStudyMate />
-      <ExampleQuestions onExample={onExample} loading={loading} />
+      <Capabilities onStart={onStart} onNavigate={onNavigate} />
+      <WhyShopMate />
+      <Examples onExample={onExample} loading={loading} />
       <About />
     </>
   );

@@ -11,7 +11,7 @@
 //   npm run check:ai
 
 import { loadConfig } from '../config/env.js';
-import { createOpenRouterService } from '../services/openrouterService.js';
+import { createAiService } from '../services/aiService.js';
 
 const config = loadConfig();
 const timeoutMs = config.openrouter.timeoutMs;
@@ -22,7 +22,7 @@ const providers = [
     name: 'OpenRouter',
     configured: Boolean(config.openrouter.apiKey),
     model: config.openrouter.model,
-    service: () => createOpenRouterService(config.openrouter),
+    service: () => createAiService(config.openrouter),
     keysPage: 'https://openrouter.ai/settings/keys',
     keyHint: 'OPENROUTER_API_KEY',
   },
@@ -30,7 +30,7 @@ const providers = [
     name: 'Google Gemini (backup)',
     configured: Boolean(config.gemini.apiKey),
     model: config.gemini.model,
-    service: () => createOpenRouterService({ ...config.gemini, timeoutMs, maxTokens, providerLabel: 'Google Gemini', keyVar: 'GEMINI_API_KEY', keysPage: 'https://aistudio.google.com/apikey', modelVar: 'GEMINI_MODEL' }),
+    service: () => createAiService({ ...config.gemini, timeoutMs, maxTokens, providerLabel: 'Google Gemini', keyVar: 'GEMINI_API_KEY', keysPage: 'https://aistudio.google.com/apikey', modelVar: 'GEMINI_MODEL' }),
     keysPage: 'https://aistudio.google.com/apikey',
     keyHint: 'GEMINI_API_KEY',
   },
@@ -38,7 +38,7 @@ const providers = [
     name: 'Groq',
     configured: Boolean(config.groq.apiKey),
     model: config.groq.model,
-    service: () => createOpenRouterService({ ...config.groq, timeoutMs, maxTokens, providerLabel: 'Groq', keyVar: 'GROQ_API_KEY', keysPage: 'https://console.groq.com/keys', modelVar: 'GROQ_MODEL' }),
+    service: () => createAiService({ ...config.groq, timeoutMs, maxTokens, providerLabel: 'Groq', keyVar: 'GROQ_API_KEY', keysPage: 'https://console.groq.com/keys', modelVar: 'GROQ_MODEL' }),
     keysPage: 'https://console.groq.com/keys',
     keyHint: 'GROQ_API_KEY',
   },
@@ -46,7 +46,7 @@ const providers = [
     name: 'Cloudflare Workers AI',
     configured: Boolean(config.cloudflare.apiToken && config.cloudflare.accountId),
     model: config.cloudflare.model,
-    service: () => createOpenRouterService({
+    service: () => createAiService({
       apiKey: config.cloudflare.apiToken,
       model: config.cloudflare.model,
       baseUrl: `https://api.cloudflare.com/client/v4/accounts/${config.cloudflare.accountId}/ai/v1`,
@@ -64,7 +64,7 @@ const providers = [
     name: 'SambaNova',
     configured: Boolean(config.sambanova.apiKey),
     model: config.sambanova.model,
-    service: () => createOpenRouterService({ ...config.sambanova, timeoutMs, maxTokens, providerLabel: 'SambaNova', keyVar: 'SAMBANOVA_API_KEY', keysPage: 'https://cloud.sambanova.ai/apis', modelVar: 'SAMBANOVA_MODEL' }),
+    service: () => createAiService({ ...config.sambanova, timeoutMs, maxTokens, providerLabel: 'SambaNova', keyVar: 'SAMBANOVA_API_KEY', keysPage: 'https://cloud.sambanova.ai/apis', modelVar: 'SAMBANOVA_MODEL' }),
     keysPage: 'https://cloud.sambanova.ai/apis',
     keyHint: 'SAMBANOVA_API_KEY',
   },
@@ -72,7 +72,7 @@ const providers = [
     name: 'Cerebras',
     configured: Boolean(config.cerebras.apiKey),
     model: config.cerebras.model,
-    service: () => createOpenRouterService({ ...config.cerebras, timeoutMs, maxTokens, providerLabel: 'Cerebras', keyVar: 'CEREBRAS_API_KEY', keysPage: 'https://cloud.cerebras.ai', modelVar: 'CEREBRAS_MODEL' }),
+    service: () => createAiService({ ...config.cerebras, timeoutMs, maxTokens, providerLabel: 'Cerebras', keyVar: 'CEREBRAS_API_KEY', keysPage: 'https://cloud.cerebras.ai', modelVar: 'CEREBRAS_MODEL' }),
     keysPage: 'https://cloud.cerebras.ai',
     keyHint: 'CEREBRAS_API_KEY',
   },
@@ -80,7 +80,7 @@ const providers = [
     name: 'Eden AI',
     configured: Boolean(config.edenai.apiKey),
     model: config.edenai.model,
-    service: () => createOpenRouterService({ ...config.edenai, timeoutMs, maxTokens, providerLabel: 'Eden AI', keyVar: 'EDENAI_API_KEY', keysPage: 'https://app.edenai.run/settings/api-keys', modelVar: 'EDENAI_MODEL' }),
+    service: () => createAiService({ ...config.edenai, timeoutMs, maxTokens, providerLabel: 'Eden AI', keyVar: 'EDENAI_API_KEY', keysPage: 'https://app.edenai.run/settings/api-keys', modelVar: 'EDENAI_MODEL' }),
     keysPage: 'https://app.edenai.run/settings/api-keys',
     keyHint: 'EDENAI_API_KEY',
   },
@@ -90,7 +90,7 @@ let failures = 0;
 let tested = 0;
 
 console.log('');
-console.log('StudyMate AI: AI provider connection check');
+console.log('ShopMate AI: AI provider connection check');
 console.log('------------------------------------------');
 
 for (const provider of providers) {
@@ -102,8 +102,8 @@ for (const provider of providers) {
   process.stdout.write(`  ...   ${provider.name} (${provider.model}): asking one short question...`);
   try {
     const startedAt = Date.now();
-    const result = await provider.service().explain({
-      question: 'In two short sentences, what is photosynthesis?',
+    const result = await provider.service().chat({
+      messages: [{ role: 'user', content: 'In two short sentences: what should someone check before buying a used laptop?' }],
     });
     const seconds = ((Date.now() - startedAt) / 1000).toFixed(1);
     console.log(`\r  PASS  ${provider.name}: real answer in ${seconds} s from "${result.model}".`);
@@ -118,7 +118,7 @@ if (tested === 0) {
   console.log('No provider keys configured yet, so nothing was tested.');
   console.log('Add at least OPENROUTER_API_KEY to backend/.env (see backend/.env.example), then run this again.');
 } else if (failures === 0) {
-  console.log(`All ${tested} configured provider(s) work. Their models will appear in GET /api/models and in the student picker.`);
+  console.log(`All ${tested} configured provider(s) work. Their models will appear in GET /api/models and in the website's model picker.`);
 } else {
   console.log(`${failures} of ${tested} configured provider(s) failed. Check the key(s) in backend/.env and run this again.`);
 }

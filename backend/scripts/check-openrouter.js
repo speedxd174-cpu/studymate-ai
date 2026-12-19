@@ -11,17 +11,22 @@
 // Your key is never printed.
 
 import { loadConfig } from '../config/env.js';
-import { createOpenRouterService } from '../services/openrouterService.js';
+import { createAiService } from '../services/aiService.js';
 
 const config = loadConfig();
 const { apiKey, model } = config.openrouter;
 let failures = 0;
 
+// One tiny question, so the check costs almost nothing.
+const TEST_MESSAGES = [
+  { role: 'user', content: 'In two short sentences: what should someone check before buying a used laptop?' },
+];
+
 const pass = (text) => console.log(`  PASS  ${text}`);
 const fail = (text) => { failures += 1; console.log(`  FAIL  ${text}`); };
 
 console.log('');
-console.log('StudyMate AI: OpenRouter connection check');
+console.log('ShopMate AI: OpenRouter connection check');
 console.log('-----------------------------------------');
 
 if (!apiKey) {
@@ -43,13 +48,11 @@ console.log('');
 console.log('1. Asking the AI a real question (this can take up to a minute)...');
 try {
   const startedAt = Date.now();
-  const result = await createOpenRouterService(config.openrouter).explain({
-    question: 'In two short sentences, what is photosynthesis?',
-  });
+  const result = await createAiService(config.openrouter).chat({ messages: TEST_MESSAGES });
   const seconds = ((Date.now() - startedAt) / 1000).toFixed(1);
   pass(`Got a real AI answer in ${seconds} s from "${result.model}".`);
   console.log('');
-  console.log(result.answer.split('\n').map((line) => `        ${line}`).join('\n'));
+  console.log(result.text.split('\n').map((line) => `        ${line}`).join('\n'));
   console.log('');
 } catch (error) {
   fail(`${error.code}: ${error.hint || error.message}`);
@@ -59,9 +62,7 @@ try {
 // 2. A wrong key should produce our "invalid key" error.
 console.log('2. Checking that a wrong key is reported clearly...');
 try {
-  await createOpenRouterService({ ...config.openrouter, apiKey: 'sk-or-v1-this-key-is-deliberately-wrong' }).explain({
-    question: 'What is photosynthesis?',
-  });
+  await createAiService({ ...config.openrouter, apiKey: 'sk-or-v1-this-key-is-deliberately-wrong' }).chat({ messages: TEST_MESSAGES });
   fail('A wrong key was accepted, which should not happen.');
 } catch (error) {
   if (error.code === 'AI_INVALID_KEY') pass('A wrong key gives the error AI_INVALID_KEY.');
@@ -71,9 +72,7 @@ try {
 // 3. A model that does not exist should produce our "model unavailable" error.
 console.log('3. Checking that a missing model is reported clearly...');
 try {
-  await createOpenRouterService({ ...config.openrouter, model: 'studymate/this-model-does-not-exist' }).explain({
-    question: 'What is photosynthesis?',
-  });
+  await createAiService({ ...config.openrouter, model: 'shopmate/this-model-does-not-exist' }).chat({ messages: TEST_MESSAGES });
   fail('A made-up model name was accepted, which should not happen.');
 } catch (error) {
   if (error.code === 'AI_MODEL_UNAVAILABLE') pass('A missing model gives the error AI_MODEL_UNAVAILABLE.');

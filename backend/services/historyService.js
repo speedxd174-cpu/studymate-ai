@@ -1,31 +1,34 @@
-// Saves and loads question history in Supabase (a hosted PostgreSQL database).
-// This is the only file that uses the Supabase secret key.
+// Saves and loads research history in Supabase (a hosted PostgreSQL database).
 //
 // History is optional: until SUPABASE_URL and SUPABASE_SECRET_KEY are set,
 // isConfigured() returns false and the app simply answers without saving.
 //
-// Every row carries a "client_id": a random ID created in the student's
-// browser. We always filter by it, so one browser can only see and delete the
-// rows it created. No names, emails or IP addresses are stored.
+// Every row carries a "client_id": a random ID created in the shopper's
+// browser (or their account ID when logged in). We always filter by it, so
+// one shopper can only see and delete the rows they created. No names,
+// emails or IP addresses are stored.
 
 import { createClient } from '@supabase/supabase-js';
 import { AppError } from '../utils/AppError.js';
 
-const TABLE = 'questions';
-const COLUMNS = 'id, question, answer, model, created_at';
+const TABLE = 'research_history';
+const COLUMNS = 'id, mode, query, report, model, meta, created_at';
 
-export function createHistoryService({ url, secretKey }) {
-  let db = null;
-
-  if (url && secretKey) {
-    try {
-      db = createClient(url, secretKey, {
-        auth: { persistSession: false, autoRefreshToken: false },
-      });
-    } catch (error) {
-      console.error(`[history] Supabase is switched off: ${error.message}. Check SUPABASE_URL in backend/.env.`);
-    }
+// One shared way to open the database, used by history and the watchlist.
+export function openDatabase({ url, secretKey }, label) {
+  if (!url || !secretKey) return null;
+  try {
+    return createClient(url, secretKey, {
+      auth: { persistSession: false, autoRefreshToken: false },
+    });
+  } catch (error) {
+    console.error(`[${label}] Supabase is switched off: ${error.message}. Check SUPABASE_URL in backend/.env.`);
+    return null;
   }
+}
+
+export function createHistoryService(supabaseConfig) {
+  const db = openDatabase(supabaseConfig, 'history');
 
   function requireDb() {
     if (!db) {
@@ -37,26 +40,28 @@ export function createHistoryService({ url, secretKey }) {
   }
 
   function databaseError(action, error) {
-    return new AppError(502, 'HISTORY_ERROR', `StudyMate couldn't ${action} your history. Please try again.`, {
-      hint: `Supabase error: ${error.message}${error.code ? ` (code ${error.code})` : ''}. Check that the "questions" table exists (backend/database/schema.sql) and that the Supabase keys are correct.`,
+    return new AppError(502, 'HISTORY_ERROR', `ShopMate couldn't ${action} your history. Please try again.`, {
+      hint: `Supabase error: ${error.message}${error.code ? ` (code ${error.code})` : ''}. Check that the "${TABLE}" table exists (backend/database/schema.sql) and that the Supabase keys are correct.`,
     });
   }
 
   const toItem = (row) => ({
     id: row.id,
-    question: row.question,
-    answer: row.answer,
+    mode: row.mode,
+    query: row.query,
+    report: row.report,
     model: row.model,
+    meta: row.meta || {},
     createdAt: row.created_at,
   });
 
   return {
     isConfigured: () => Boolean(db),
 
-    async save({ clientId, question, answer, model }) {
+    async save({ clientId, mode, query, report, model, meta = {} }) {
       const { data, error } = await requireDb()
         .from(TABLE)
-        .insert({ client_id: clientId, question, answer, model })
+        .insert({ client_id: clientId, mode, query, report, model, meta })
         .select(COLUMNS)
         .single();
       if (error) throw databaseError('save', error);
@@ -74,7 +79,7 @@ export function createHistoryService({ url, secretKey }) {
       return data.map(toItem);
     },
 
-    // Deletes one saved question, but only if it belongs to this browser.
+    // Deletes one saved report, but only if it belongs to this shopper.
     async remove(clientId, id) {
       const { data, error } = await requireDb()
         .from(TABLE)
@@ -86,7 +91,7 @@ export function createHistoryService({ url, secretKey }) {
       return data.length;
     },
 
-    // Deletes everything this browser has saved.
+    // Deletes everything this shopper has saved.
     async clear(clientId) {
       const { data, error } = await requireDb()
         .from(TABLE)

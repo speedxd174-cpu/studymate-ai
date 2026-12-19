@@ -21,7 +21,7 @@ export function createCors({ allowedOrigins }) {
   function blockUnknownOrigins(req, res, next) {
     const origin = req.get('origin');
     if (origin && !allowed.has(origin)) {
-      throw new AppError(403, 'CORS_BLOCKED', 'This website is not allowed to use the StudyMate API.', {
+      throw new AppError(403, 'CORS_BLOCKED', 'This website is not allowed to use the ShopMate API.', {
         hint: `The request came from "${origin}", which is not listed in FRONTEND_URL. Allowed: ${allowedOrigins.join(', ')}.`,
       });
     }
@@ -32,7 +32,7 @@ export function createCors({ allowedOrigins }) {
   const addCorsHeaders = cors({
     origin: allowedOrigins,
     methods: ['GET', 'POST', 'DELETE', 'OPTIONS'],
-    allowedHeaders: ['Content-Type', 'X-Client-Id'],
+    allowedHeaders: ['Content-Type', 'X-Client-Id', 'Authorization'],
     maxAge: 600,
   });
 

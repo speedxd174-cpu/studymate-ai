@@ -7,7 +7,7 @@
 import http from 'node:http';
 
 export const MOCK_KEY = 'test-key';
-export const MOCK_ANSWER = '# Photosynthesis\n\n## Simple Explanation\n\nPlants make their own food from sunlight, water and air.';
+export const MOCK_REPORT = '# Best programming laptops under Rs. 80,000\n\n## Quick Verdict\n\nThe Acer Aspire 7 is the best pick for most programmers [1].';
 
 const json = (res, status, payload, headers = {}) => {
   res.writeHead(status, { 'Content-Type': 'application/json', ...headers });
@@ -24,6 +24,8 @@ const success = (model, content, finishReason = 'stop') => ({
 
 export function startMockOpenRouter() {
   const requests = [];
+  // Replies queued by a test for the model "mock/scripted", used in order.
+  const scripted = [];
 
   const server = http.createServer((req, res) => {
     let raw = '';
@@ -39,12 +41,14 @@ export function startMockOpenRouter() {
 
       switch (body.model) {
         case 'mock/ok':
-          return json(res, 200, success('mock/ok', MOCK_ANSWER));
+          return json(res, 200, success('mock/ok', MOCK_REPORT));
+        case 'mock/scripted':
+          return json(res, 200, success('mock/scripted', scripted.length > 0 ? scripted.shift() : MOCK_REPORT));
         case 'mock/router':
           // A router replies with the name of the model that really answered.
-          return json(res, 200, success('mock/chosen-model:free', MOCK_ANSWER));
+          return json(res, 200, success('mock/chosen-model:free', MOCK_REPORT));
         case 'mock/thinking':
-          return json(res, 200, success('mock/thinking', `<think>private notes</think>\n\n${MOCK_ANSWER}`));
+          return json(res, 200, success('mock/thinking', `<think>private notes</think>\n\n${MOCK_REPORT}`));
         case 'mock/no-credits':
           return json(res, 402, errorBody(402, 'Insufficient credits'));
         case 'mock/blocked':
@@ -66,7 +70,7 @@ export function startMockOpenRouter() {
           return res.end('<html>gateway hiccup</html>');
         case 'mock/slow':
           // Answers far too late; the backend should give up first.
-          return setTimeout(() => json(res, 200, success('mock/slow', MOCK_ANSWER)), 5000).unref();
+          return setTimeout(() => json(res, 200, success('mock/slow', MOCK_REPORT)), 5000).unref();
         default:
           return json(res, 400, errorBody(400, `${body.model} is not a valid model ID`));
       }
@@ -78,6 +82,8 @@ export function startMockOpenRouter() {
       resolve({
         baseUrl: `http://127.0.0.1:${server.address().port}/api/v1`,
         requests,
+        // Queue what "mock/scripted" says next.
+        script: (...replies) => { scripted.push(...replies); },
         close: () => new Promise((done) => {
           server.closeAllConnections();
           server.close(done);

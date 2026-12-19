@@ -1,16 +1,17 @@
-// Talks to OpenRouter, the service that connects us to an AI model.
-// This is the only file that uses the OpenRouter API key.
+// Talks to an AI provider through the OpenAI-compatible "chat completions"
+// API. OpenRouter is the main provider; Gemini, Groq, Cloudflare and the
+// others speak the same API shape, so this one file drives all of them with
+// different settings. This is the only file that uses an AI API key.
 //
 // Docs: https://openrouter.ai/docs
 
 import { AppError } from '../utils/AppError.js';
-import { buildMessages } from '../config/systemPrompt.js';
 
 const KEYS_PAGE = 'https://openrouter.ai/settings/keys';
 
-export function createOpenRouterService(settings) {
-  // The same OpenAI-compatible code drives every provider; these labels keep
-  // developer hints accurate for whichever provider is answering.
+export function createAiService(settings) {
+  // These labels keep developer hints accurate for whichever provider is
+  // answering.
   const {
     apiKey, model, baseUrl, timeoutMs, maxTokens,
     providerLabel = 'OpenRouter',
@@ -20,13 +21,18 @@ export function createOpenRouterService(settings) {
   } = settings;
   const meta = { providerLabel, keyVar, keysPage, modelVar };
 
-  async function explain({ question, level, subject, searchContext }) {
+  // messages: [{ role, content }]. The optional settings let one request
+  // differ from the defaults (a short JSON reply needs fewer tokens and a
+  // background price check should give up sooner).
+  async function chat({ messages, maxTokens: maxTokensOverride, temperature = 0.3, timeoutMs: timeoutOverride }) {
     if (!apiKey) {
-      throw new AppError(503, 'AI_NOT_CONFIGURED', "StudyMate's AI isn't connected yet. Please try again later.", {
+      throw new AppError(503, 'AI_NOT_CONFIGURED', "ShopMate's AI isn't connected yet. Please try again later.", {
         hint: `${keyVar} is empty. Add your key to backend/.env, save the file, then restart the backend.`,
       });
     }
 
+    // A per-request limit can shorten the wait, never lengthen it.
+    const waitMs = Math.max(1, Math.min(timeoutOverride || timeoutMs, timeoutMs));
     let response;
     let data = null;
 
@@ -36,31 +42,31 @@ export function createOpenRouterService(settings) {
         headers: {
           Authorization: `Bearer ${apiKey}`,
           'Content-Type': 'application/json',
-          'X-Title': 'StudyMate AI',
+          'X-Title': 'ShopMate AI',
         },
         body: JSON.stringify({
           model,
-          messages: buildMessages({ question, level, subject, searchContext }),
-          max_tokens: maxTokens,
-          temperature: 0.4,
+          messages,
+          max_tokens: maxTokensOverride || maxTokens,
+          temperature,
         }),
-        // Give up if OpenRouter has not finished answering in time.
-        signal: AbortSignal.timeout(timeoutMs),
+        // Give up if the provider has not finished answering in time.
+        signal: AbortSignal.timeout(waitMs),
       });
 
       data = await response.json().catch(() => null);
     } catch (error) {
       if (error.name === 'TimeoutError' || error.name === 'AbortError') {
         throw new AppError(504, 'AI_TIMEOUT', 'The AI took too long to answer. Please try again.', {
-          hint: `No answer from ${providerLabel} within ${Math.round(timeoutMs / 1000)} seconds. Free models can be slow at busy times. Try again, or choose a faster model.`,
+          hint: `No answer from ${providerLabel} within ${Math.round(waitMs / 1000)} seconds. Free models can be slow at busy times. Try again, or choose a faster model.`,
         });
       }
-      throw new AppError(502, 'AI_UNREACHABLE', "StudyMate couldn't reach the AI service. Please try again.", {
+      throw new AppError(502, 'AI_UNREACHABLE', "ShopMate couldn't reach the AI service. Please try again.", {
         hint: `Network error while calling ${providerLabel} (${error.cause?.code || error.message}). Check the internet connection.`,
       });
     }
 
-    // OpenRouter reports problems with an HTTP error status, and sometimes
+    // Providers report problems with an HTTP error status, and sometimes
     // inside a normal "200 OK" reply, so we check both.
     const upstreamError = data?.error || data?.choices?.[0]?.error;
     if (!response.ok || upstreamError) {
@@ -74,9 +80,9 @@ export function createOpenRouterService(settings) {
     }
 
     const choice = data?.choices?.[0];
-    const answer = readAnswerText(choice?.message?.content);
+    const text = readAnswerText(choice?.message?.content);
 
-    if (!answer) {
+    if (!text) {
       const ranOutOfRoom = choice?.finish_reason === 'length';
       throw new AppError(502, 'AI_EMPTY_RESPONSE', "The AI didn't write an answer this time. Please try again.", {
         hint: ranOutOfRoom
@@ -86,7 +92,7 @@ export function createOpenRouterService(settings) {
     }
 
     return {
-      answer,
+      text,
       // With a router such as "openrouter/free", OpenRouter tells us which
       // model actually answered.
       model: typeof data.model === 'string' && data.model ? data.model : model,
@@ -95,7 +101,7 @@ export function createOpenRouterService(settings) {
   }
 
   return {
-    explain,
+    chat,
     isConfigured: () => Boolean(apiKey),
     getModel: () => model,
   };
@@ -113,7 +119,7 @@ function readAnswerText(content) {
   return text.replace(/^\s*<think>[\s\S]*?<\/think>/i, '').trim();
 }
 
-// Turns a provider error into (1) a friendly message for the student and
+// Turns a provider error into (1) a friendly message for the shopper and
 // (2) a precise hint for the developer naming the actual provider.
 function explainUpstreamError({ status, detail, retryAfter, model, providerLabel = 'OpenRouter', keyVar = 'OPENROUTER_API_KEY', keysPage = KEYS_PAGE, modelVar = 'OPENROUTER_MODEL' }) {
   const said = detail ? ` ${providerLabel} said: "${detail}"` : '';
@@ -121,13 +127,13 @@ function explainUpstreamError({ status, detail, retryAfter, model, providerLabel
 
   if (status === 401) {
     const prefixNote = keyVar === 'OPENROUTER_API_KEY' ? ' It should start with "sk-or-".' : '';
-    return new AppError(503, 'AI_INVALID_KEY', "StudyMate's AI isn't available right now. Please try again later.", {
+    return new AppError(503, 'AI_INVALID_KEY', "ShopMate's AI isn't available right now. Please try again later.", {
       hint: `${providerLabel} rejected the API key. Check ${keyVar} in backend/.env for spaces or quotes.${prefixNote} You can create a new key at ${keysPage}.${said}`,
     });
   }
 
   if (status === 402) {
-    return new AppError(503, 'AI_NO_CREDITS', "StudyMate's AI isn't available right now. Please try again later.", {
+    return new AppError(503, 'AI_NO_CREDITS', "ShopMate's AI isn't available right now. Please try again later.", {
       hint: `The ${providerLabel} account or key has no credits for the model "${model}". Use a free model, or add credits.${said}`,
     });
   }
@@ -142,7 +148,7 @@ function explainUpstreamError({ status, detail, retryAfter, model, providerLabel
   }
 
   if (status === 403) {
-    return new AppError(422, 'AI_BLOCKED', 'The AI service declined to answer this question. Try rephrasing it.', {
+    return new AppError(422, 'AI_BLOCKED', 'The AI service declined this request. Try rephrasing it.', {
       hint: `${providerLabel} refused the request (403): a content filter, guardrail or key permission.${said}`,
     });
   }
@@ -155,7 +161,7 @@ function explainUpstreamError({ status, detail, retryAfter, model, providerLabel
 
   if (status === 429) {
     const seconds = Number.parseInt(retryAfter, 10);
-    return new AppError(429, 'AI_RATE_LIMITED', 'StudyMate is getting a lot of questions right now. Please wait a minute and try again.', {
+    return new AppError(429, 'AI_RATE_LIMITED', 'ShopMate is getting a lot of requests right now. Please wait a minute and try again.', {
       hint: `${providerLabel} rate limit reached. Free models have per-minute and per-day request limits on each account.${said}`,
       retryAfterSeconds: Number.isFinite(seconds) && seconds > 0 ? seconds : undefined,
     });

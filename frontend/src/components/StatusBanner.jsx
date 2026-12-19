@@ -3,6 +3,7 @@
 
 import Icon from './Icon.jsx';
 import { API_BASE_URL } from '../services/api.js';
+import { BRAND } from '../config/brand.js';
 
 const isDev = import.meta.env.DEV;
 
@@ -11,10 +12,8 @@ export default function StatusBanner({ backend, onRetry }) {
   let detail = null;
 
   if (backend.status === 'offline') {
-    title = "Can't reach the StudyMate server.";
-    if (!API_BASE_URL) {
-      detail = 'This site has not been connected to its server yet (VITE_API_URL is not set).';
-    } else if (isDev) {
+    title = `Can't reach the ${BRAND.short} server.`;
+    if (isDev) {
       detail = `Start the backend: open a terminal in the "backend" folder and run "npm run dev". The website looks for it at ${API_BASE_URL}.`;
     } else {
       detail = 'Check your internet connection, then try again.';
@@ -23,7 +22,7 @@ export default function StatusBanner({ backend, onRetry }) {
     title = "The AI isn't connected yet.";
     detail = isDev
       ? 'Add your OpenRouter key to backend/.env (OPENROUTER_API_KEY=...), save the file, and restart the backend.'
-      : 'StudyMate is still being set up. Please check back soon.';
+      : `${BRAND.short} is still being set up. Please check back soon.`;
   }
 
   if (!title) return null;

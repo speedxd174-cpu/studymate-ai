@@ -1,14 +1,14 @@
 {
-  "name": "studymate-backend",
-  "version": "1.0.0",
-  "description": "StudyMate AI backend: receives questions, asks an AI model through OpenRouter, saves history in Supabase.",
+  "name": "shopmate-backend",
+  "version": "2.0.0",
+  "description": "ShopMate AI backend: researches products with live web search and an AI model, checks listings for warning signs, and tracks prices.",
   "private": true,
   "type": "module",
   "main": "server.js",
   "scripts": {
     "dev": "node --watch server.js",
     "start": "node server.js",
-    "test": "node --test --test-reporter=spec tests/api.test.js",
+    "test": "node --test --test-reporter=spec tests/units.test.js tests/api.test.js",
     "check:ai": "node scripts/check-openrouter.js",
     "check:providers": "node scripts/check-providers.js"
   },

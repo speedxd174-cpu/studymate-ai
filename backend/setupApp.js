@@ -3,16 +3,18 @@
 
 import express from 'express';
 import { createApiRoutes } from './routes/apiRoutes.js';
-import { createOpenRouterService } from './services/openrouterService.js';
+import { createAiService } from './services/aiService.js';
+import { createAiChain } from './services/aiChain.js';
 import { createHistoryService } from './services/historyService.js';
+import { createWatchlistService } from './services/watchlistService.js';
 import { createSearchService } from './services/searchService.js';
+import { createListingService } from './services/listingService.js';
+import { createPriceService } from './services/priceService.js';
 import { createAuthService } from './services/authService.js';
 import { createCors, securityHeaders } from './middleware/security.js';
 import { createErrorHandler, notFoundHandler } from './middleware/errorHandler.js';
+import { MAX_DETAILS_LENGTH } from './middleware/validate.js';
 
-// overrides ({ ai, gemini, pollinations, search, resolveModel }) lets tests
-// inject stand-in services, so the test run never touches the real web or
-// the real AI providers.
 // Display names for developer hints, so an error names the provider that
 // actually failed (the service code itself is shared by every provider).
 const PROVIDER_META = {
@@ -26,6 +28,9 @@ const PROVIDER_META = {
   pollinations: { providerLabel: 'Pollinations', keyVar: 'POLLINATIONS_ENABLED', keysPage: 'https://pollinations.ai', modelVar: 'POLLINATIONS_MODEL' },
 };
 
+// overrides ({ ai, gemini, groq, pollinations, search, listing, auth,
+// resolveModel, ... }) lets tests inject stand-in services, so the test run
+// never touches the real web or the real AI providers.
 export function setupApp(app, config, overrides = {}) {
   const withMeta = (provider, settings) => ({
     ...settings,
@@ -33,94 +38,80 @@ export function setupApp(app, config, overrides = {}) {
     timeoutMs: config.openrouter.timeoutMs,
     maxTokens: config.openrouter.maxTokens,
   });
-  const ai = overrides.ai ?? createOpenRouterService(config.openrouter);
+  const ai = overrides.ai ?? createAiService(config.openrouter);
   // Gemini's OpenAI-compatible endpoint speaks the same API shape, so the
   // same service code drives it with different settings.
-  const gemini = overrides.gemini ?? createOpenRouterService(withMeta('gemini', config.gemini));
+  const gemini = overrides.gemini ?? createAiService(withMeta('gemini', config.gemini));
   // Pollinations anonymous tier needs no key; "anonymous" just satisfies the
   // service's key check. The legacy /openai endpoint accepts chat requests.
   // Disabled in tests (like web search) and by default (broken upstream
   // alias, see env.js) unless a test injects its own.
   const pollinations = overrides.pollinations ?? (config.isTest || !config.pollinations.enabled
     ? {
-      explain: async () => { throw new Error('Pollinations fallback is disabled in tests.'); },
+      chat: async () => { throw new Error('Pollinations fallback is disabled.'); },
       isConfigured: () => false,
       getModel: () => null,
     }
-    : createOpenRouterService(withMeta('pollinations', {
+    : createAiService(withMeta('pollinations', {
       apiKey: 'anonymous',
       model: config.pollinations.model,
       baseUrl: config.pollinations.baseUrl,
     })));
   // Extra verified-free providers (OpenAI-compatible shapes). Each is only
   // selectable when its key is configured; see docs/MODEL_CATALOGUE.md.
-  const groq = overrides.groq ?? createOpenRouterService(withMeta('groq', config.groq));
-  const cloudflare = overrides.cloudflare ?? createOpenRouterService(withMeta('cloudflare', {
+  const cloudflareSettings = () => withMeta('cloudflare', {
     apiKey: config.cloudflare.apiToken,
     model: config.cloudflare.model,
     baseUrl: `https://api.cloudflare.com/client/v4/accounts/${config.cloudflare.accountId}/ai/v1`,
-  }));
-  const sambanova = overrides.sambanova ?? createOpenRouterService(withMeta('sambanova', config.sambanova));
-  const cerebras = overrides.cerebras ?? createOpenRouterService(withMeta('cerebras', config.cerebras));
-  const edenai = overrides.edenai ?? createOpenRouterService(withMeta('edenai', config.edenai));
-  const history = createHistoryService(config.supabase);
-  const search = overrides.search ?? createSearchService(config.search);
-  const auth = overrides.auth ?? createAuthService(config.supabase);
+  });
+  const groq = overrides.groq ?? createAiService(withMeta('groq', config.groq));
+  const cloudflare = overrides.cloudflare ?? createAiService(cloudflareSettings());
+  const sambanova = overrides.sambanova ?? createAiService(withMeta('sambanova', config.sambanova));
+  const cerebras = overrides.cerebras ?? createAiService(withMeta('cerebras', config.cerebras));
+  const edenai = overrides.edenai ?? createAiService(withMeta('edenai', config.edenai));
 
-  // Builds (and caches) the AI service for an explicit student model choice.
+  // Builds (and caches) the AI service for an explicit model choice.
   // Returns null when that provider has no key configured on this server.
+  const defaults = { openrouter: ai, gemini, groq, cloudflare, sambanova, cerebras, edenai };
+  const settingsFor = {
+    openrouter: () => config.openrouter.apiKey && config.openrouter,
+    gemini: () => config.gemini.apiKey && withMeta('gemini', config.gemini),
+    groq: () => config.groq.apiKey && withMeta('groq', config.groq),
+    cloudflare: () => config.cloudflare.apiToken && config.cloudflare.accountId && cloudflareSettings(),
+    sambanova: () => config.sambanova.apiKey && withMeta('sambanova', config.sambanova),
+    cerebras: () => config.cerebras.apiKey && withMeta('cerebras', config.cerebras),
+    edenai: () => config.edenai.apiKey && withMeta('edenai', config.edenai),
+  };
   const modelServiceCache = new Map();
   function resolveModel(provider, model) {
     if (overrides.resolveModel) return overrides.resolveModel(provider, model);
     const cacheKey = `${provider}:${model}`;
     if (modelServiceCache.has(cacheKey)) return modelServiceCache.get(cacheKey);
 
-    let service = null;
-    if (provider === 'openrouter' && config.openrouter.apiKey) {
-      service = model === config.openrouter.model
-        ? ai
-        : createOpenRouterService({ ...config.openrouter, model });
-    } else if (provider === 'gemini' && config.gemini.apiKey) {
-      service = model === config.gemini.model
-        ? gemini
-        : createOpenRouterService({ ...withMeta('gemini', config.gemini), model });
-    } else if (provider === 'groq' && config.groq.apiKey) {
-      service = model === config.groq.model
-        ? groq
-        : createOpenRouterService({ ...withMeta('groq', config.groq), model });
-    } else if (provider === 'cloudflare' && config.cloudflare.apiToken && config.cloudflare.accountId) {
-      service = model === config.cloudflare.model
-        ? cloudflare
-        : createOpenRouterService({ ...withMeta('cloudflare', {
-          apiKey: config.cloudflare.apiToken,
-          baseUrl: `https://api.cloudflare.com/client/v4/accounts/${config.cloudflare.accountId}/ai/v1`,
-        }), model });
-    } else if (provider === 'sambanova' && config.sambanova.apiKey) {
-      service = model === config.sambanova.model
-        ? sambanova
-        : createOpenRouterService({ ...withMeta('sambanova', config.sambanova), model });
-    } else if (provider === 'cerebras' && config.cerebras.apiKey) {
-      service = model === config.cerebras.model
-        ? cerebras
-        : createOpenRouterService({ ...withMeta('cerebras', config.cerebras), model });
-    } else if (provider === 'edenai' && config.edenai.apiKey) {
-      service = model === config.edenai.model
-        ? edenai
-        : createOpenRouterService({ ...withMeta('edenai', config.edenai), model });
-    }
-    if (service) modelServiceCache.set(cacheKey, service);
+    const settings = Object.hasOwn(settingsFor, provider) ? settingsFor[provider]() : null;
+    if (!settings) return null;
+    const service = model === settings.model ? defaults[provider] : createAiService({ ...settings, model });
+    modelServiceCache.set(cacheKey, service);
     return service;
   }
+
+  const chain = createAiChain({ ai, gemini, groq, pollinations, resolveModel });
+  const history = createHistoryService(config.supabase);
+  const watchlist = createWatchlistService(config.supabase);
+  const search = overrides.search ?? createSearchService(config.search);
+  const listing = overrides.listing ?? createListingService(config.listing, overrides.listingTools);
+  const prices = overrides.prices ?? createPriceService({ search, chain, listing });
+  const auth = overrides.auth ?? createAuthService(config.supabase);
 
   app.disable('x-powered-by');
   if (config.trustProxy) app.set('trust proxy', 1);
 
-  // Print one line per request in the terminal (never the question itself).
+  // Print one line per request in the terminal (never the request's text).
   if (!config.isTest) {
     app.use((req, res, next) => {
       const startedAt = Date.now();
       res.on('finish', () => {
-        console.log(`${req.method} ${req.originalUrl} -> ${res.statusCode} (${Date.now() - startedAt} ms)`);
+        console.log(`${req.method} ${req.originalUrl.split('?')[0]} -> ${res.statusCode} (${Date.now() - startedAt} ms)`);
       });
       next();
     });
@@ -129,14 +120,17 @@ export function setupApp(app, config, overrides = {}) {
   app.use(securityHeaders);
   app.use(createCors(config));
   // Refuse oversized request bodies. The limit leaves room for the longest
-  // allowed question in any language (some characters take up to 4 bytes).
-  app.use(express.json({ limit: config.maxQuestionLength * 4 + 2048 }));
+  // allowed text in any language (some characters take up to 4 bytes).
+  app.use(express.json({ limit: Math.max(config.maxQueryLength, MAX_DETAILS_LENGTH) * 4 + 4096 }));
 
   app.get('/', (req, res) => {
-    res.json({ ok: true, message: 'StudyMate AI backend is running. Try GET /api/health.' });
+    res.json({ ok: true, message: 'ShopMate AI backend is running. Try GET /api/health.' });
   });
 
-  app.use('/api', createApiRoutes({ config, ai, history, search, gemini, groq, cloudflare, sambanova, cerebras, edenai, pollinations, resolveModel, auth }));
+  app.use('/api', createApiRoutes({
+    config, ai, chain, history, watchlist, search, listing, prices, auth,
+    gemini, groq, cloudflare, sambanova, cerebras, edenai, pollinations,
+  }));
 
   app.use(notFoundHandler);
   app.use(createErrorHandler(config));

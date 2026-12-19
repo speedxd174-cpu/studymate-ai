@@ -1,12 +1,15 @@
-// The History page: questions this browser has asked before.
-// Students can reopen an answer, ask it again, delete one item, or clear all.
+// The History page: reports and listing checks this shopper has run before.
+// They can reopen one, run it again, delete one item, or clear all.
 
 import { useCallback, useEffect, useState } from 'react';
 import Icon from '../components/Icon.jsx';
-import AnswerBody from '../components/AnswerBody.jsx';
+import ReportBody from '../components/ReportBody.jsx';
+import SourcesList from '../components/SourcesList.jsx';
+import ListingSummary, { RISK_LABELS } from '../components/ListingSummary.jsx';
 import { clearHistory, deleteHistoryItem, getHistory } from '../services/api.js';
 import { copyText } from '../services/clipboard.js';
-import { toPlainText } from '../services/formatAnswer.js';
+import { reportForCopying } from '../services/formatReport.js';
+import { modeInfo } from '../config/markets.js';
 
 const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' });
 
@@ -15,7 +18,9 @@ function formatDate(value) {
   return Number.isNaN(date.getTime()) ? '' : dateFormat.format(date);
 }
 
-export default function HistoryPage({ notify, onAskAgain, onGoAsk }) {
+const isWebAddress = (text) => /^https?:\/\//i.test(text || '');
+
+export default function HistoryPage({ notify, onRunAgain, onGoResearch }) {
   const [state, setState] = useState({ status: 'loading', items: [], configured: true });
   const [openId, setOpenId] = useState(null);
   const [confirmingClear, setConfirmingClear] = useState(false);
@@ -40,7 +45,7 @@ export default function HistoryPage({ notify, onAskAgain, onGoAsk }) {
     try {
       await deleteHistoryItem(id);
       setState((current) => ({ ...current, items: current.items.filter((item) => item.id !== id) }));
-      notify('success', 'Question deleted');
+      notify('success', 'Report deleted');
     } catch (error) {
       notify('error', error.message);
     } finally {
@@ -62,9 +67,9 @@ export default function HistoryPage({ notify, onAskAgain, onGoAsk }) {
     }
   }
 
-  async function handleCopy(answer) {
-    const worked = await copyText(toPlainText(answer));
-    notify(worked ? 'success' : 'error', worked ? 'Answer copied' : "Couldn't copy automatically. Select the text and copy it by hand.");
+  async function handleCopy(item) {
+    const worked = await copyText(reportForCopying(item.report, item.meta?.sources));
+    notify(worked ? 'success' : 'error', worked ? 'Report copied' : "Couldn't copy automatically. Select the text and copy it by hand.");
   }
 
   const { status, items, configured } = state;
@@ -73,12 +78,12 @@ export default function HistoryPage({ notify, onAskAgain, onGoAsk }) {
   return (
     <section className="history" aria-labelledby="history-title">
       <div className="container container--narrow">
-        <header className="history__head">
+        <header className="page-head">
           <div>
-            <h1 className="history__title" id="history-title">
+            <h1 className="page-head__title" id="history-title">
               Your history
             </h1>
-            <p className="section__lead">Questions asked from this browser, newest first.</p>
+            <p className="section__lead">Reports and listing checks you have run, newest first.</p>
           </div>
 
           {hasItems && !confirmingClear && (
@@ -94,7 +99,7 @@ export default function HistoryPage({ notify, onAskAgain, onGoAsk }) {
             <Icon name="alert" size={22} />
             <div>
               <h2 className="notice__title" id="confirm-title">
-                {items.length === 1 ? 'Delete your saved question?' : `Delete all ${items.length} saved questions?`}
+                {items.length === 1 ? 'Delete your saved report?' : `Delete all ${items.length} saved reports?`}
               </h2>
               <p>This can't be undone.</p>
               <div className="confirm__actions">
@@ -110,7 +115,7 @@ export default function HistoryPage({ notify, onAskAgain, onGoAsk }) {
         )}
 
         {status === 'loading' && (
-          <div className="history__loading" role="status">
+          <div role="status">
             <span className="sr-only">Loading your history</span>
             <div className="skeleton skeleton--rows" aria-hidden="true">
               <span />
@@ -147,15 +152,15 @@ export default function HistoryPage({ notify, onAskAgain, onGoAsk }) {
               <Icon name="clock" size={28} />
             </span>
             <h2>History isn't switched on yet</h2>
-            <p>Questions will be saved here once the database is connected. You can still ask anything in the meantime.</p>
+            <p>Reports will be saved here once the database is connected. Everything else works in the meantime.</p>
             {import.meta.env.DEV && (
               <p className="dev-hint">
                 <strong>Developer hint:</strong> add SUPABASE_URL and SUPABASE_SECRET_KEY to backend/.env, create the
-                table from backend/database/schema.sql, then restart the backend.
+                tables from backend/database/schema.sql, then restart the backend.
               </p>
             )}
-            <button type="button" className="btn btn--primary" onClick={onGoAsk}>
-              Ask a question
+            <button type="button" className="btn btn--primary" onClick={onGoResearch}>
+              Start researching
             </button>
           </div>
         )}
@@ -165,10 +170,10 @@ export default function HistoryPage({ notify, onAskAgain, onGoAsk }) {
             <span className="empty__icon">
               <Icon name="clock" size={28} />
             </span>
-            <h2>No questions yet</h2>
-            <p>Everything you ask will be saved here so you can come back to it.</p>
-            <button type="button" className="btn btn--primary" onClick={onGoAsk}>
-              Ask your first question
+            <h2>No reports yet</h2>
+            <p>Every report and listing check you run is saved here so you can come back to it.</p>
+            <button type="button" className="btn btn--primary" onClick={onGoResearch}>
+              Run your first research
             </button>
           </div>
         )}
@@ -177,33 +182,53 @@ export default function HistoryPage({ notify, onAskAgain, onGoAsk }) {
           <ul className="history__list">
             {items.map((item) => {
               const isOpen = openId === item.id;
+              const isListing = item.mode === 'listing';
+              const meta = item.meta || {};
+              const riskLevel = isListing && RISK_LABELS[meta.risk?.overall] ? meta.risk.overall : null;
+
               return (
                 <li key={item.id} className={`history-item${isOpen ? ' is-open' : ''}`}>
                   <button
                     type="button"
                     className="history-item__toggle"
                     aria-expanded={isOpen}
-                    aria-controls={`history-answer-${item.id}`}
+                    aria-controls={`history-report-${item.id}`}
                     onClick={() => setOpenId(isOpen ? null : item.id)}
                   >
                     <span className="history-item__text">
-                      <span className="history-item__question">{item.question}</span>
-                      <span className="history-item__date">{formatDate(item.createdAt)}</span>
+                      <span className="history-item__query">{item.query}</span>
+                      <span className="history-item__date">
+                        <span className="history-item__mode">{modeInfo(item.mode).noun}</span>
+                        {riskLevel && <span className={`history-item__risk history-item__risk--${riskLevel}`}>{RISK_LABELS[riskLevel]}</span>}
+                        {formatDate(item.createdAt)}
+                      </span>
                     </span>
                     <Icon name="chevron" size={20} className="history-item__chevron" />
                   </button>
 
                   {isOpen && (
-                    <div className="history-item__answer" id={`history-answer-${item.id}`}>
-                      <AnswerBody answer={item.answer} fallbackTitle="Explanation" />
+                    <div className="history-item__report" id={`history-report-${item.id}`}>
+                      {isListing && meta.risk && (
+                        <ListingSummary
+                          result={{
+                            risk: meta.risk,
+                            signals: meta.signals,
+                            page: meta.page,
+                            host: meta.host,
+                            url: isWebAddress(item.query) ? item.query : null,
+                          }}
+                        />
+                      )}
+                      <ReportBody report={item.report} sources={meta.sources} fallbackTitle={isListing ? 'Listing check' : 'Report'} />
+                      <SourcesList sources={meta.sources} />
                       <div className="history-item__actions">
-                        <button type="button" className="btn btn--outline btn--compact" onClick={() => handleCopy(item.answer)}>
+                        <button type="button" className="btn btn--outline btn--compact" onClick={() => handleCopy(item)}>
                           <Icon name="copy" size={16} />
-                          Copy answer
+                          Copy report
                         </button>
-                        <button type="button" className="btn btn--quiet btn--compact" onClick={() => onAskAgain(item.question)}>
+                        <button type="button" className="btn btn--quiet btn--compact" onClick={() => onRunAgain(item)}>
                           <Icon name="refresh" size={16} />
-                          Ask again
+                          Research again
                         </button>
                         <button
                           type="button"

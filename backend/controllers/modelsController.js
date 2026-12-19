@@ -1,5 +1,5 @@
 // GET /api/models
-// The verified models a student can pick, for providers that are actually
+// The verified models a shopper can pick, for providers that are actually
 // connected on this server. Unconfigured providers are never listed, so the
 // picker can never offer a model that would fail for a missing key.
 

@@ -18,11 +18,11 @@ export default function AuthPage({ notify, onSuccess }) {
     return (
       <section className="auth-page">
         <div className="container container--narrow">
-          <article className="answer-card">
-            <h2 className="answer-body__title">Login is not set up yet</h2>
+          <article className="panel">
+            <h1 className="panel__title">Login is not set up yet</h1>
             <p>
-              Student accounts are being connected. You can keep asking questions as a guest — your history is
-              saved in this browser only.
+              Accounts are still being connected. You can keep researching as a guest: your price tracker is saved
+              in this browser.
             </p>
           </article>
         </div>
@@ -46,7 +46,7 @@ export default function AuthPage({ notify, onSuccess }) {
         const { error: err } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
         if (err) throw err;
       }
-      notify('success', mode === 'signup' ? 'Account created. Welcome!' : 'Welcome back!');
+      notify('success', mode === 'signup' ? 'Account created' : 'Logged in');
       onSuccess?.();
     } catch (err) {
       setError(err?.message || 'Something went wrong. Please try again.');
@@ -58,23 +58,22 @@ export default function AuthPage({ notify, onSuccess }) {
   return (
     <section className="auth-page">
       <div className="container container--narrow">
-        <article className="answer-card">
-          <h2 className="answer-body__title">{mode === 'signup' ? 'Create your account' : 'Welcome back'}</h2>
-          <p className="answer-card__note" style={{ marginTop: 0 }}>
-            Login is optional — guests can ask questions too. Accounts just let your history follow you between
-            devices. We never ask for access to your inbox, files, contacts or Google account.
+        <article className="panel">
+          <h1 className="panel__title">{mode === 'signup' ? 'Create your account' : 'Log in'}</h1>
+          <p className="panel__note">
+            Logging in is optional. An account lets your history and price tracker follow you between devices. We
+            never ask for access to your inbox, files, contacts or Google account.
           </p>
 
           {checkEmail ? (
-            <p className="answer-card__note" role="status">
-              Please check your email and click the confirmation link, then come back and log in.
+            <p className="panel__note" role="status">
+              Check your email and click the confirmation link, then come back and log in.
             </p>
           ) : (
-            <form className="auth-card" onSubmit={handleSubmit} noValidate>
-              <label>
-                Email address
+            <form className="auth-form" onSubmit={handleSubmit} noValidate>
+              <label className="field">
+                <span>Email address</span>
                 <input
-                  className="ask__input"
                   type="email"
                   autoComplete="email"
                   required
@@ -83,17 +82,15 @@ export default function AuthPage({ notify, onSuccess }) {
                   placeholder="you@example.com"
                 />
               </label>
-              <label>
-                Password
+              <label className="field">
+                <span>Password</span>
                 <input
-                  className="ask__input"
                   type="password"
                   autoComplete={mode === 'signup' ? 'new-password' : 'current-password'}
                   required
                   minLength={6}
                   value={password}
                   onChange={(event) => setPassword(event.target.value)}
-                  placeholder="••••••••"
                 />
               </label>
               {error && (
@@ -102,7 +99,7 @@ export default function AuthPage({ notify, onSuccess }) {
                 </p>
               )}
               <button type="submit" className="btn btn--primary" disabled={busy}>
-                {busy ? 'Please wait…' : mode === 'signup' ? 'Create account' : 'Log in'}
+                {busy ? 'Please wait' : mode === 'signup' ? 'Create account' : 'Log in'}
               </button>
               <button
                 type="button"

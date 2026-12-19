@@ -1,5 +1,6 @@
 // Each browser creates a random anonymous ID and sends it in the "X-Client-Id"
-// header. It lets a student see their own history without creating an account.
+// header. It lets a shopper see their own history and price tracker without
+// creating an account.
 
 import { AppError } from '../utils/AppError.js';
 
@@ -14,13 +15,13 @@ export function readClientId(req, res, next) {
   next();
 }
 
-// For history routes: an owner ID is required — either a verified account
+// For history and price-tracker routes: an owner ID is required — either a verified account
 // ID (set by optionalAuth middleware) or the anonymous browser ID.
 export function requireClientId(req, res, next) {
   const id = req.effectiveClientId || req.clientId;
   if (!id) {
     throw new AppError(400, 'MISSING_CLIENT_ID', 'This request is missing its browser ID.', {
-      hint: 'History requests must include an "X-Client-Id" header containing a UUID, or a valid login token.',
+      hint: 'History and price-tracker requests must include an "X-Client-Id" header containing a UUID, or a valid login token.',
     });
   }
   req.effectiveClientId = id;

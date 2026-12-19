@@ -1,13 +1,13 @@
 import { useEffect, useState } from 'react';
 import Logo from './Logo.jsx';
 import Icon from './Icon.jsx';
+import { BRAND } from '../config/brand.js';
 
 const LINKS = [
-  { target: 'top', label: 'Home' },
-  { target: 'features', label: 'Features' },
-  { target: 'about', label: 'About' },
-  { target: 'history', label: 'History' },
-  { target: 'privacy', label: 'Privacy' },
+  { target: 'top', label: 'Research', href: '#/' },
+  { target: 'tracker', label: 'Price tracker', href: '#/tracker' },
+  { target: 'history', label: 'History', href: '#/history' },
+  { target: 'how-it-works', label: 'How it works', href: '#/' },
 ];
 
 export default function Navbar({ view, onNavigate, user, onLogout }) {
@@ -29,17 +29,14 @@ export default function Navbar({ view, onNavigate, user, onLogout }) {
     onNavigate(target);
   };
 
-  const isCurrent = (target) =>
-    (target === 'history' && view === 'history') ||
-    (target === 'privacy' && view === 'privacy') ||
-    (target === 'top' && view === 'home');
+  const isCurrent = (target) => target === view || (target === 'top' && view === 'home');
 
   return (
     <header className="nav">
       <div className="container nav__inner">
         <a className="nav__brand" href="#/" onClick={go('top')}>
           <Logo />
-          <span>StudyMate AI</span>
+          <span>{BRAND.name}</span>
         </a>
 
         <button
@@ -57,31 +54,26 @@ export default function Navbar({ view, onNavigate, user, onLogout }) {
           <ul className="nav__links">
             {LINKS.map((link) => (
               <li key={link.target}>
-                <a
-                  href={link.target === 'history' ? '#/history' : link.target === 'privacy' ? '#/privacy' : '#/'}
-                  onClick={go(link.target)}
-                  aria-current={isCurrent(link.target) ? 'page' : undefined}
-                >
+                <a href={link.href} onClick={go(link.target)} aria-current={isCurrent(link.target) ? 'page' : undefined}>
                   {link.label}
                 </a>
               </li>
             ))}
           </ul>
-          {user ? (
-            <>
-              <span className="nav__user" title={user.email}>{user.email}</span>
-              <button type="button" className="btn btn--quiet btn--compact" onClick={onLogout}>
-                Log out
+          <div className="nav__account">
+            {user ? (
+              <>
+                <span className="nav__user" title={user.email}>{user.email}</span>
+                <button type="button" className="btn btn--quiet btn--compact" onClick={onLogout}>
+                  Log out
+                </button>
+              </>
+            ) : (
+              <button type="button" className="btn btn--outline btn--compact" onClick={go('auth')}>
+                Log in
               </button>
-            </>
-          ) : (
-            <button type="button" className="btn btn--quiet btn--compact" onClick={go('auth')}>
-              Log in
-            </button>
-          )}
-          <button type="button" className="btn btn--primary btn--compact" onClick={go('ask')}>
-            Get Started
-          </button>
+            )}
+          </div>
         </nav>
       </div>
     </header>

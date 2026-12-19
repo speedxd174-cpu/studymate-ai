@@ -1,3 +1,5 @@
+import { BRAND } from '../config/brand.js';
+
 export default function About() {
   return (
     <section className="section" id="about" aria-labelledby="about-title">
@@ -7,24 +9,25 @@ export default function About() {
             About
           </h2>
           <p className="about__text">
-            StudyMate AI is a study assistant built for a hackathon. Students often get stuck on difficult topics and
-            unfamiliar terms, with nobody to ask at the moment they need help. StudyMate gives them a patient
-            explanation at any hour.
+            People spend hours deciding what to buy: a dozen tabs, five shops, and reviews that disagree. {BRAND.name}{' '}
+            is a shopping researcher built for a hackathon to do that comparing for you and show its working.
           </p>
         </div>
         <div className="about__facts">
           <div>
             <h3>How it is built</h3>
             <p>
-              A React website sends your question to our Node.js server. The server passes it to an AI model through
-              OpenRouter and returns the explanation. A Supabase database keeps your history.
+              A React website sends your request to our Node.js server. The server searches the web, reads product
+              pages you point it at, and passes what it found to an AI model through OpenRouter. A Supabase database
+              keeps history and tracked prices.
             </p>
           </div>
           <div>
             <h3>Your privacy</h3>
             <p>
-              No account, name or email. We store your question, the answer and a random ID for your browser. Your
-              question is sent to an AI provider to be answered, so leave personal details out of it.
+              No account, name or email needed. We store your requests, the reports and a random ID for your browser.
+              Your request is sent to an AI provider and a search provider to be answered, so leave personal details
+              out of it.
             </p>
           </div>
         </div>

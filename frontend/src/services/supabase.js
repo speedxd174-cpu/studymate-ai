@@ -1,4 +1,4 @@
-// Supabase client — used ONLY for student login (email + password).
+// Supabase client — used ONLY for login (email + password).
 // It uses the public publishable (anon) key, which is safe in the browser:
 // Row Level Security on the database blocks all direct data access, and the
 // backend uses the separate secret key on the server only.

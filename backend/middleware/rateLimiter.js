@@ -1,5 +1,5 @@
 // Basic rate limiting: stops one visitor from sending too many requests.
-// This protects your OpenRouter quota from accidental loops and simple abuse.
+// This protects your AI and search quotas from accidental loops and simple abuse.
 //
 // Note: counts are kept in memory. That is fine for a hackathon. On Vercel,
 // several copies of the backend can run at once and each keeps its own count,
@@ -16,14 +16,15 @@ function tooManyRequests(message) {
   };
 }
 
-// Strict limit for the endpoint that costs AI requests.
-export function createAskLimiter({ askRateLimitPerMinute }) {
+// Strict limit for the endpoints that cost AI requests and web searches:
+// research reports, listing checks and price checks. One shared count.
+export function createResearchLimiter({ researchRateLimitPerMinute }) {
   return rateLimit({
     windowMs: 60 * 1000,
-    limit: askRateLimitPerMinute,
+    limit: researchRateLimitPerMinute,
     standardHeaders: 'draft-8',
     legacyHeaders: false,
-    handler: tooManyRequests("You're asking questions very quickly. Wait a minute, then try again."),
+    handler: tooManyRequests("You're sending requests very quickly. Wait a minute, then try again."),
   });
 }
 
